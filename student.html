@@ -345,56 +345,69 @@
             return 'stu_sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
         }
 
+        async function runSessionTransaction(sessRef, updaterFn) {
+            return new Promise((resolve) => {
+                sessRef.transaction(updaterFn, (error, committed, snapshot) => {
+                    if (error) {
+                        console.error('Transaction lỗi:', error);
+                        resolve({ committed: false, snapshot: null, error });
+                        return;
+                    }
+                    resolve({ committed: Boolean(committed), snapshot, error: null });
+                });
+            });
+        }
+
         // =========================================================================
-        // CHẶN MÁY ĐĂNG NHẬP SAU — GIỮ NGUYÊN MÁY ĐANG ĐĂNG NHẬP
+        // CHẶN MÁY ĐĂNG NHẬP SAU — GIỮ NGUYÊN MÁY ĐANG ĐĂNG NHẬP (ATOMIC TX)
         // =========================================================================
         async function acquireStudentSessionForNewLogin(adminPrivateId, username) {
             if (!adminPrivateId || !username) return false;
             const stuKey = encodeStudentSessionKey(adminPrivateId, username);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+            const newSessId = generateStudentSessionId();
 
-            try {
-                const snap = await sessRef.once('value');
-                const existing = snap.val();
+            const { committed } = await runSessionTransaction(sessRef, (existing) => {
                 const now = Date.now();
-
-                // Nếu đã có thiết bị khác giữ phiên và chưa hết hạn -> CHẶN máy đăng nhập sau
                 if (
                     existing &&
                     existing.sessionId &&
                     (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
                 ) {
-                    return false;
+                    // Đã có máy khác giữ phiên hợp lệ -> giữ nguyên phiên máy đang mở
+                    return undefined;
                 }
-
-                const newSessId = generateStudentSessionId();
-                currentStudentSessionId = newSessId;
-                localStorage.setItem(STUDENT_SESSION_ID_KEY, newSessId);
-
-                await sessRef.onDisconnect().remove();
-                await sessRef.set({
+                return {
                     sessionId: newSessId,
                     adminPrivateId: String(adminPrivateId).toUpperCase(),
                     user: username,
                     updatedAt: now
-                });
-                return true;
-            } catch (err) {
-                console.error('Lỗi kiểm tra phiên đăng nhập Học sinh:', err);
+                };
+            });
+
+            if (!committed) {
                 return false;
             }
+
+            currentStudentSessionId = newSessId;
+            localStorage.setItem(STUDENT_SESSION_ID_KEY, newSessId);
+            try {
+                await sessRef.onDisconnect().remove();
+            } catch (_) {}
+            return true;
         }
 
         async function resumeStudentSessionIfOwned(adminPrivateId, username, savedSessId) {
             if (!adminPrivateId || !username || !savedSessId) return false;
             const stuKey = encodeStudentSessionKey(adminPrivateId, username);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+            const now = Date.now();
 
             try {
                 const snap = await sessRef.once('value');
                 const existing = snap.val();
-                const now = Date.now();
 
+                // Chỉ cho phép khôi phục nếu đúng sessionId của chính máy này
                 if (existing && existing.sessionId === savedSessId) {
                     currentStudentSessionId = savedSessId;
                     await sessRef.onDisconnect().remove();
@@ -402,19 +415,7 @@
                     return true;
                 }
 
-                if (!existing || !existing.sessionId || (now - (Number(existing.updatedAt) || 0) >= SESSION_STALE_TIMEOUT_MS)) {
-                    currentStudentSessionId = savedSessId;
-                    localStorage.setItem(STUDENT_SESSION_ID_KEY, savedSessId);
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.set({
-                        sessionId: savedSessId,
-                        adminPrivateId: String(adminPrivateId).toUpperCase(),
-                        user: username,
-                        updatedAt: now
-                    });
-                    return true;
-                }
-
+                // Không tạo/ghi đè phiên mới ở đây để không chiếm phiên máy khác
                 return false;
             } catch (err) {
                 console.error('Lỗi khôi phục phiên Học sinh:', err);
@@ -432,11 +433,12 @@
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
             try {
                 await sessRef.onDisconnect().cancel();
-                const snap = await sessRef.once('value');
-                const val = snap.val();
-                if (val && val.sessionId === sessId) {
-                    await sessRef.remove();
-                }
+                await runSessionTransaction(sessRef, (existing) => {
+                    if (existing && existing.sessionId === sessId) {
+                        return null;
+                    }
+                    return undefined;
+                });
             } catch (_) {}
         }
 
@@ -730,18 +732,13 @@
                             applyStudentAuthState(true);
                             startStudentHeartbeat();
                             return true;
-                        } else {
-                            localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
-                            localStorage.removeItem(STUDENT_SESSION_ID_KEY);
-                            const errEl = document.getElementById('student-login-error');
-                            if (errEl) {
-                                errEl.textContent = 'Tài khoản này đang được sử dụng trên thiết bị khác.';
-                                errEl.classList.remove('hidden');
-                            }
                         }
                     }
                 }
             } catch (_) {}
+            localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
+            localStorage.removeItem(STUDENT_SESSION_ID_KEY);
+            currentStudentSessionId = null;
             applyStudentAuthState(false);
             return false;
         }
