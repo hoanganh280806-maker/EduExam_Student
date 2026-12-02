@@ -345,16 +345,20 @@
             return 'stu_sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
         }
 
-        async function runSessionTransaction(sessRef, updaterFn) {
+        function runSessionTransaction(sessRef, updaterFn) {
             return new Promise((resolve) => {
-                sessRef.transaction(updaterFn, (error, committed, snapshot) => {
-                    if (error) {
-                        console.error('Transaction lỗi:', error);
-                        resolve({ committed: false, snapshot: null, error });
-                        return;
-                    }
-                    resolve({ committed: Boolean(committed), snapshot, error: null });
-                });
+                sessRef.transaction(
+                    updaterFn,
+                    (error, committed, snapshot) => {
+                        if (error) {
+                            console.error('Session transaction error:', error);
+                            resolve({ committed: false, snapshot: null, error });
+                            return;
+                        }
+                        resolve({ committed: Boolean(committed), snapshot, error: null });
+                    },
+                    false // applyLocally = false: đợi dữ liệu thật từ server, tránh ghi đè nhầm từ cache null
+                );
             });
         }
 
@@ -369,14 +373,17 @@
 
             const { committed } = await runSessionTransaction(sessRef, (existing) => {
                 const now = Date.now();
-                if (
+                const hasActiveSession =
                     existing &&
+                    typeof existing === 'object' &&
                     existing.sessionId &&
-                    (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
-                ) {
-                    // Đã có máy khác giữ phiên hợp lệ -> giữ nguyên phiên máy đang mở
+                    (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS);
+
+                // Đã có máy khác giữ phiên hợp lệ -> HỦY ghi, giữ nguyên phiên máy đang mở
+                if (hasActiveSession) {
                     return undefined;
                 }
+
                 return {
                     sessionId: newSessId,
                     adminPrivateId: String(adminPrivateId).toUpperCase(),
@@ -401,26 +408,27 @@
             if (!adminPrivateId || !username || !savedSessId) return false;
             const stuKey = encodeStudentSessionKey(adminPrivateId, username);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
-            const now = Date.now();
 
-            try {
-                const snap = await sessRef.once('value');
-                const existing = snap.val();
-
+            const { committed } = await runSessionTransaction(sessRef, (existing) => {
                 // Chỉ cho phép khôi phục nếu đúng sessionId của chính máy này
-                if (existing && existing.sessionId === savedSessId) {
-                    currentStudentSessionId = savedSessId;
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.update({ updatedAt: now });
-                    return true;
+                if (!existing || existing.sessionId !== savedSessId) {
+                    return undefined;
                 }
+                return {
+                    ...existing,
+                    updatedAt: Date.now()
+                };
+            });
 
-                // Không tạo/ghi đè phiên mới ở đây để không chiếm phiên máy khác
-                return false;
-            } catch (err) {
-                console.error('Lỗi khôi phục phiên Học sinh:', err);
+            if (!committed) {
                 return false;
             }
+
+            currentStudentSessionId = savedSessId;
+            try {
+                await sessRef.onDisconnect().remove();
+            } catch (_) {}
+            return true;
         }
 
         async function releaseStudentSessionIfOwner(adminPrivateId, username) {
@@ -446,14 +454,29 @@
             if (!currentStudentSession?.adminPrivateId || !currentStudentSession?.user || !currentStudentSessionId) return;
             const stuKey = encodeStudentSessionKey(currentStudentSession.adminPrivateId, currentStudentSession.user);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
-            try {
-                const snap = await sessRef.once('value');
-                const val = snap.val();
-                if (val && val.sessionId === currentStudentSessionId) {
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.update({ updatedAt: Date.now() });
+
+            const { committed, error } = await runSessionTransaction(sessRef, (existing) => {
+                // Chỉ gia hạn nếu đúng phiên của máy này; nếu mất quyền hoặc bị xóa thì không ghi đè
+                if (!existing || existing.sessionId !== currentStudentSessionId) {
+                    return undefined;
                 }
-            } catch (_) {}
+                return {
+                    ...existing,
+                    updatedAt: Date.now()
+                };
+            });
+
+            if (!error && !committed) {
+                // Phiên trên server không còn thuộc về máy này -> tự đăng xuất máy bị mất phiên
+                handleStudentLogout(true);
+                return;
+            }
+
+            if (committed) {
+                try {
+                    await sessRef.onDisconnect().remove();
+                } catch (_) {}
+            }
         }
 
         function startStudentHeartbeat() {
