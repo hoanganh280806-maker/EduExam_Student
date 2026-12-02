@@ -11,7 +11,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -46,254 +46,233 @@
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
-    <!-- Màn hình Đăng nhập Học sinh -->
-    <div id="student-login-screen" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Xác nhận -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 fade-in">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-1">
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900">Xác nhận</h3>
+                    <p id="modal-message" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MÀN HÌNH ĐĂNG NHẬP HỌC SINH (TÀI KHOẢN + MẬT KHẨU + ID PRIVATE)      -->
+    <!-- ===================================================================== -->
+    <div id="student-login-screen" class="fixed inset-0 z-40 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-7 fade-in">
             <div class="flex items-center gap-3 mb-5">
                 <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
                     <i data-lucide="graduation-cap" class="w-6 h-6"></i>
                 </div>
                 <div>
-                    <h2 class="text-xl font-bold text-slate-900">Đăng nhập Phòng Thi (Học Sinh)</h2>
+                    <h2 class="text-xl font-bold text-slate-900">Đăng nhập Phòng Thi Học Sinh</h2>
                     <p class="text-xs text-slate-500">EduExam Visual 2025 • Đồng bộ Firebase Realtime</p>
                 </div>
             </div>
 
-            <form onsubmit="handleStudentLogin(event)" class="space-y-3.5">
+            <form id="student-login-form" onsubmit="handleStudentLogin(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">ID Private của Admin</label>
-                    <input type="text" id="student-admin-pid-input" required placeholder="VD: ADM-XXXXXX (do Admin cấp)" class="w-full bg-indigo-50/60 focus:bg-white border border-indigo-300 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase text-indigo-950 focus:outline-none">
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tên đăng nhập (Tài khoản)</label>
+                    <input type="text" id="student-username-input" required placeholder="Nhập tài khoản học sinh..." class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none">
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tài khoản học sinh</label>
-                    <input type="text" id="student-username-input" required placeholder="Nhập tài khoản do Admin cấp..." class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none">
-                </div>
+
                 <div>
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Mật khẩu</label>
                     <input type="password" id="student-password-input" required placeholder="Nhập mật khẩu..." class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none">
                 </div>
 
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">ID Private của Admin cấp đề</label>
+                    <input type="text" id="student-private-id-input" required placeholder="VD: ADM-XXXXXX" class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase text-slate-900 focus:outline-none">
+                </div>
+
                 <p id="student-login-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
 
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+                <button type="submit" id="student-login-submit-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
                     Vào phòng thi
                 </button>
             </form>
 
             <div class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
-                <span>Cần nhập đúng <strong>ID Private</strong>, <strong>Tài khoản</strong> và <strong>Mật khẩu</strong> do Admin quản lý trực tiếp cấp cho bạn.</span>
+                <span>Mỗi tài khoản học sinh chỉ đăng nhập được trên 1 thiết bị tại một thời điểm. Nếu thiết bị khác đang đăng nhập, thiết bị mới sẽ không được phép vào.</span>
             </div>
         </div>
     </div>
 
-    <!-- Giao diện chính Học sinh (Chỉ hiển thị khi đã đăng nhập) -->
+    <!-- ===================================================================== -->
+    <!-- GIAO DIỆN CHÍNH HỌC SINH                                              -->
+    <!-- ===================================================================== -->
     <div id="student-main-content" class="hidden flex-1 flex flex-col">
         <!-- Header Học sinh -->
         <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-sm shrink-0">
-                        <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-sm shrink-0">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
                     </div>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight truncate">EduExam Visual 2025</h1>
-                            <span id="student-greeting-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold truncate">Học sinh</span>
-                            <span id="student-pid-badge" class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-mono font-bold">ID: ---</span>
-                            <span id="student-rtdb-status-badge" class="hidden md:inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">Realtime</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <h1 id="header-student-name" class="font-bold text-slate-900 text-base sm:text-lg leading-snug truncate">Học sinh</h1>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[11px] font-bold uppercase">Học sinh</span>
+                            <span id="header-student-pid-badge" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-mono font-bold">ID: ---</span>
+                            <span id="student-rtdb-status-badge" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">Realtime</span>
                         </div>
-                        <p class="text-xs text-slate-500 hidden sm:block">Làm bài trên đề gốc sắc nét • Xem điểm & nhận xét chi tiết từ Admin</p>
+                        <p class="text-xs text-slate-500 hidden md:block truncate">Xem đề gốc giữ nguyên công thức & hình vẽ • Làm bài & xem nhận xét từ Admin</p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="switchStudentView('lobby')" id="btn-view-lobby" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5">
-                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                        <span>Danh sách đề thi</span>
+                <!-- Navigation Tabs -->
+                <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs sm:text-sm">
+                    <button onclick="switchStudentTab('lobby')" id="stu-tab-btn-lobby" class="px-3 py-1.5 rounded-lg font-semibold bg-white text-emerald-700 shadow-xs transition flex items-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="book-open" class="w-4 h-4"></i>
+                        <span>Danh sách đề (<span id="stu-badge-exams">0</span>)</span>
                     </button>
-                    <button onclick="switchStudentView('history')" id="btn-view-history" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                    <button onclick="switchStudentTab('history')" id="stu-tab-btn-history" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 whitespace-nowrap">
                         <i data-lucide="history" class="w-4 h-4"></i>
-                        <span>Lịch sử & Nhận xét (<span id="badge-stu-history">0</span>)</span>
+                        <span>Bài đã nộp & Nhận xét (<span id="stu-badge-history">0</span>)</span>
                     </button>
-                    <button onclick="handleStudentLogout()" title="Đăng xuất tài khoản học sinh" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center gap-1">
-                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                        <span class="hidden sm:inline">Đăng xuất</span>
-                    </button>
-                </div>
+                </nav>
+
+                <!-- Đăng xuất -->
+                <button onclick="handleStudentLogout(false)" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1 transition whitespace-nowrap">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Đăng xuất</span>
+                </button>
             </div>
         </header>
 
-        <!-- Toast Container -->
-        <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
-
-        <!-- Modal Xác nhận -->
-        <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 fade-in">
-                <div class="flex items-start gap-3.5">
-                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-                    </div>
-                    <div class="flex-1">
-                        <h3 id="modal-title" class="text-lg font-bold text-slate-900">Xác nhận</h3>
-                        <p id="modal-message" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
-                    </div>
-                </div>
-                <div class="mt-6 flex items-center justify-end gap-3">
-                    <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy</button>
-                    <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Xác nhận</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Main Content -->
         <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-            <!-- ========================================================= -->
-            <!-- VIEW 1: SẢNH CHỌN ĐỀ THI                                  -->
-            <!-- ========================================================= -->
-            <section id="view-lobby" class="fade-in space-y-6">
+            <!-- =============================================================== -->
+            <!-- TAB 1: DANH SÁCH ĐỀ THI ĐƯỢC MỞ                               -->
+            <!-- =============================================================== -->
+            <section id="stu-tab-lobby" class="fade-in space-y-5">
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                         <div>
-                            <h2 class="text-xl font-bold text-slate-900">Danh Sách Đề Thi</h2>
-                            <p class="text-xs text-slate-500 mt-1">Đề thi được đồng bộ realtime theo ID Private của bạn. Trạng thái khóa & lịch mở đề áp dụng tự động.</p>
+                            <h2 class="text-xl font-bold text-slate-900">Đề Thi Thuộc ID Private Của Bạn</h2>
+                            <p class="text-xs text-slate-500 mt-1">Trạng thái khóa và khung giờ mở đề được cập nhật trực tiếp từ Admin.</p>
                         </div>
-                        <button onclick="refreshStudentCollections()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                            <span>Làm mới danh sách</span>
-                        </button>
                     </div>
 
                     <div id="student-exams-grid" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
                 </div>
             </section>
 
-            <!-- ========================================================= -->
-            <!-- VIEW 2: PHÒNG THI LÀM BÀI (ĐỀ GỐC BÊN TRÁI | PHIẾU TRẢ LỜI BÊN PHẢI) -->
-            <!-- ========================================================= -->
-            <section id="view-exam-room" class="hidden fade-in space-y-4">
-                <!-- Thanh điều khiển phòng thi & Đồng hồ đếm ngược -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 sticky top-20 z-20">
+            <!-- =============================================================== -->
+            <!-- TAB 2: MÀN HÌNH LÀM BÀI THI                                     -->
+            <!-- =============================================================== -->
+            <section id="stu-tab-exam" class="hidden fade-in space-y-5">
+                <!-- Thanh điều khiển làm bài & Đồng hồ -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold">Đang làm bài</span>
-                            <h2 id="room-exam-title" class="font-bold text-slate-900 text-sm sm:text-base truncate">Tên đề thi</h2>
-                        </div>
-                        <p id="room-progress-text" class="text-xs text-slate-500 mt-0.5">Đã trả lời: 0 / 0 câu</p>
+                        <h2 id="active-exam-title" class="font-bold text-slate-900 text-base sm:text-lg truncate">Tên đề thi</h2>
+                        <p id="active-exam-subtitle" class="text-xs text-slate-500">0 câu hỏi • Thang điểm 10</p>
                     </div>
 
                     <div class="flex items-center gap-3">
-                        <div id="timer-box" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold flex items-center gap-2">
-                            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-                            <span id="room-timer-display">45:00</span>
+                        <div class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-mono text-sm font-extrabold flex items-center gap-2">
+                            <i data-lucide="timer" class="w-4 h-4 text-emerald-400"></i>
+                            <span id="exam-countdown-display">00:00</span>
                         </div>
-
-                        <button onclick="confirmSubmitExam()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                        <button type="button" onclick="confirmExitActiveExam()" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                            Thoát bài
+                        </button>
+                        <button type="button" onclick="confirmSubmitActiveExam(false)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
                             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                             <span>Nộp bài</span>
-                        </button>
-
-                        <button onclick="exitExamRoomWithoutSubmit()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">
-                            Thoát
                         </button>
                     </div>
                 </div>
 
-                <!-- Khu vực làm bài chia đôi -->
+                <!-- Chia đôi: Xem trang đề gốc bên trái | Phiếu trả lời bên phải -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Cột trái: Xem đề gốc -->
-                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                            <div class="flex items-center gap-2">
-                                <button onclick="changeExamPage(-1)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1">
-                                    <i data-lucide="chevron-left" class="w-4 h-4"></i> Trang trước
-                                </button>
-                                <span id="room-page-indicator" class="text-xs font-mono font-bold text-slate-700 px-2">Trang 1 / 1</span>
-                                <button onclick="changeExamPage(1)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1">
-                                    Trang sau <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-
+                    <!-- Cột trái: Trang đề gốc -->
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Đề thi gốc (<span id="student-page-indicator">1 / 1</span>)</span>
+                            </h3>
                             <div class="flex items-center gap-1.5">
-                                <button onclick="adjustExamZoom(-0.15)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700" title="Thu nhỏ">-</button>
-                                <span id="room-zoom-label" class="text-xs font-mono text-slate-600 w-12 text-center">100%</span>
-                                <button onclick="adjustExamZoom(0.15)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700" title="Phóng to">+</button>
+                                <button type="button" onclick="changeStudentExamPage(-1)" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">
+                                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" onclick="changeStudentExamPage(1)" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">
+                                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                </button>
                             </div>
                         </div>
 
-                        <div id="room-page-viewer" class="bg-slate-100 rounded-xl border border-slate-200 min-h-[480px] max-h-[75vh] overflow-auto p-3 flex justify-center items-start"></div>
+                        <div id="student-exam-pages-box" class="bg-slate-100 rounded-xl border border-slate-200 p-3 max-h-[75vh] overflow-y-auto space-y-4"></div>
                     </div>
 
-                    <!-- Cột phải: Phiếu trả lời trắc nghiệm / Đúng-Sai -->
-                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 lg:sticky lg:top-36">
-                        <div class="pb-3 border-b border-slate-100">
-                            <h3 class="font-bold text-slate-900 text-base">Phiếu Trả Lời</h3>
-                            <p class="text-xs text-slate-500">Chọn đáp án cho từng câu rồi nhấn <strong>Nộp bài</strong> khi hoàn tất.</p>
+                    <!-- Cột phải: Phiếu làm bài -->
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 lg:sticky lg:top-40">
+                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="font-bold text-sm text-slate-900">Phiếu trả lời</h3>
+                                <p class="text-xs text-slate-500">Đã làm: <strong id="answered-progress-text" class="text-emerald-700">0/0</strong> câu</p>
+                            </div>
                         </div>
 
-                        <div id="room-answer-sheet" class="space-y-2.5 max-h-[62vh] overflow-y-auto pr-1"></div>
+                        <div id="student-answer-sheet" class="space-y-2.5 max-h-[62vh] overflow-y-auto pr-1"></div>
                     </div>
                 </div>
             </section>
 
-            <!-- ========================================================= -->
-            <!-- VIEW 3: KẾT QUẢ BÀI VỪA NỘP & LỊCH SỬ NHẬN XÉT TỪ ADMIN    -->
-            <!-- ========================================================= -->
-            <section id="view-history" class="hidden fade-in space-y-6">
+            <!-- =============================================================== -->
+            <!-- TAB 3: LỊCH SỬ BÀI NỘP & NHẬN XÉT TỪ ADMIN                      -->
+            <!-- =============================================================== -->
+            <section id="stu-tab-history" class="hidden fade-in space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Cột trái: Danh sách bài đã làm của học sinh -->
-                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                            <div>
-                                <h2 class="font-bold text-slate-900 text-base">Bài Làm Đã Nộp</h2>
-                                <p class="text-xs text-slate-500">Nhấn vào bài làm để xem điểm & nhận xét từ Admin</p>
-                            </div>
-                            <button onclick="refreshStudentCollections()" title="Cập nhật nhận xét mới nhất" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                            </button>
+                    <!-- Cột trái: Danh sách bài đã nộp -->
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                        <div class="pb-3 border-b border-slate-100">
+                            <h2 class="font-bold text-base text-slate-900">Bài làm đã nộp của bạn</h2>
+                            <p class="text-xs text-slate-500">Chọn một bài để xem điểm, đáp án và nhận xét từ Admin</p>
                         </div>
-
-                        <div id="student-submissions-list" class="space-y-3 max-h-[640px] overflow-y-auto pr-1"></div>
+                        <div id="student-history-list" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1"></div>
                     </div>
 
-                    <!-- Cột phải: Chi tiết kết quả & Lời nhận xét của Admin -->
+                    <!-- Cột phải: Chi tiết bài làm & nhận xét -->
                     <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                        <div id="stu-detail-placeholder" class="py-20 text-center text-slate-400 space-y-2">
+                        <div id="student-history-placeholder" class="py-20 text-center text-slate-400 space-y-2">
                             <i data-lucide="file-check-2" class="w-10 h-10 mx-auto text-slate-300"></i>
-                            <p class="text-sm font-medium text-slate-500">Chọn một bài làm bên trái để xem điểm số, đáp án đúng/sai và nhận xét chi tiết từ Admin.</p>
+                            <p class="text-sm font-medium text-slate-500">Chọn một bài đã nộp bên trái để xem chi tiết kết quả và nhận xét của Admin.</p>
                         </div>
 
-                        <div id="stu-detail-panel" class="hidden space-y-5">
+                        <div id="student-history-detail" class="hidden space-y-5">
                             <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
                                 <div>
-                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">Kết quả bài thi</span>
-                                    <h3 id="stu-res-exam-title" class="text-lg font-bold text-slate-900 mt-2">Tên đề thi</h3>
-                                    <p id="stu-res-meta" class="text-xs text-slate-500 mt-0.5">Nộp lúc: --</p>
+                                    <h3 id="hist-exam-title" class="text-lg font-bold text-slate-900">Tên đề thi</h3>
+                                    <p id="hist-submitted-at" class="text-xs text-slate-500 mt-0.5">Nộp lúc: --</p>
                                 </div>
-
                                 <div class="bg-slate-900 text-white rounded-2xl px-5 py-3 text-center">
-                                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Điểm của bạn</div>
-                                    <div id="stu-res-score" class="text-2xl font-extrabold text-emerald-400 mt-0.5">0.00</div>
+                                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Điểm số</div>
+                                    <div id="hist-score" class="text-2xl font-extrabold text-emerald-400 mt-0.5">0.00</div>
                                 </div>
                             </div>
 
-                            <!-- Khung hiển thị Nhận xét tổng quát của Admin -->
-                            <div id="stu-overall-feedback-box" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold uppercase text-indigo-900 flex items-center gap-1.5">
-                                        <i data-lucide="message-square-quote" class="w-4 h-4 text-indigo-600"></i>
-                                        <span>Nhận xét tổng quát từ Admin</span>
-                                    </span>
-                                    <span id="stu-reviewed-at" class="text-[11px] text-indigo-600"></span>
-                                </div>
-                                <p id="stu-overall-comment-text" class="text-sm text-slate-800 whitespace-pre-line pt-1">Chưa có nhận xét tổng quát từ Admin.</p>
+                            <div id="hist-overall-comment-box" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
+                                <div class="text-xs font-bold uppercase text-indigo-900">Nhận xét tổng quát của Admin</div>
+                                <p id="hist-overall-comment-text" class="text-sm text-indigo-950 whitespace-pre-line">Chưa có nhận xét tổng quát.</p>
                             </div>
 
-                            <!-- Chi tiết từng câu + Nhận xét riêng từng câu của Admin -->
-                            <div class="space-y-2.5">
-                                <h4 class="font-bold text-sm text-slate-800">Chi tiết từng câu & Nhận xét của Admin</h4>
-                                <div id="stu-res-questions-list" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
-                            </div>
+                            <div id="hist-questions-list" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1"></div>
                         </div>
                     </div>
                 </div>
@@ -323,30 +302,177 @@
         const rtdb = firebase.database();
 
         const STUDENT_AUTH_SESSION_KEY = 'eduexam_student_auth_v1';
+        const STUDENT_SESSION_ID_KEY = 'eduexam_student_session_id_v1';
+        const SESSION_STALE_TIMEOUT_MS = 25000;
 
         let currentStudentSession = null;
+        let currentStudentSessionId = null;
+        let currentStudentTab = 'lobby';
+        let studentHeartbeatTimer = null;
+        let scheduleRefreshTimer = null;
         let realtimeListenersAttached = false;
-        let lobbyStatusTimer = null;
 
         let studentsMap = {};
         let examsMap = {};
         let submissionsMap = {};
 
-        let cachedStudentExams = [];
-        let cachedStudentSubmissions = [];
+        let availableExams = [];
+        let mySubmissions = [];
+        let selectedHistorySubId = null;
 
+        // Trạng thái bài thi đang làm
         let activeExam = null;
-        let activeAnswers = {};
-        let activePageIdx = 0;
-        let activeZoom = 1.0;
-        let remainingSeconds = 0;
-        let timerInterval = null;
-        let examStartedAtTs = 0;
-        let isSubmittingExam = false;
-        let selectedStudentSubmissionId = null;
+        let activeExamPageIdx = 0;
+        let studentAnswers = {};
+        let examStartedAtTs = null;
+        let examDeadlineTs = null;
+        let countdownInterval = null;
+
+        function encodeAccountKey(username) {
+            return encodeURIComponent(String(username || '').trim().toLowerCase()).replace(/\./g, '%2E');
+        }
+
+        function encodeStudentSessionKey(adminPrivateId, username) {
+            const pid = String(adminPrivateId || '').trim().toUpperCase();
+            const u = String(username || '').trim().toLowerCase();
+            return `${encodeAccountKey(pid)}__${encodeAccountKey(u)}`;
+        }
+
+        function generateStudentSessionId() {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID();
+            }
+            return 'stu_sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+        }
 
         // =========================================================================
-        // KIỂM TRA TRẠNG THÁI KHÓA & LỊCH MỞ ĐỀ (ĐỒNG BỘ VỚI ADMIN.HTML)
+        // CHẶN MÁY ĐĂNG NHẬP SAU — GIỮ NGUYÊN MÁY ĐANG ĐĂNG NHẬP
+        // =========================================================================
+        async function acquireStudentSessionForNewLogin(adminPrivateId, username) {
+            if (!adminPrivateId || !username) return false;
+            const stuKey = encodeStudentSessionKey(adminPrivateId, username);
+            const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+
+            try {
+                const snap = await sessRef.once('value');
+                const existing = snap.val();
+                const now = Date.now();
+
+                // Nếu đã có thiết bị khác giữ phiên và chưa hết hạn -> CHẶN máy đăng nhập sau
+                if (
+                    existing &&
+                    existing.sessionId &&
+                    (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
+                ) {
+                    return false;
+                }
+
+                const newSessId = generateStudentSessionId();
+                currentStudentSessionId = newSessId;
+                localStorage.setItem(STUDENT_SESSION_ID_KEY, newSessId);
+
+                await sessRef.onDisconnect().remove();
+                await sessRef.set({
+                    sessionId: newSessId,
+                    adminPrivateId: String(adminPrivateId).toUpperCase(),
+                    user: username,
+                    updatedAt: now
+                });
+                return true;
+            } catch (err) {
+                console.error('Lỗi kiểm tra phiên đăng nhập Học sinh:', err);
+                return false;
+            }
+        }
+
+        async function resumeStudentSessionIfOwned(adminPrivateId, username, savedSessId) {
+            if (!adminPrivateId || !username || !savedSessId) return false;
+            const stuKey = encodeStudentSessionKey(adminPrivateId, username);
+            const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+
+            try {
+                const snap = await sessRef.once('value');
+                const existing = snap.val();
+                const now = Date.now();
+
+                if (existing && existing.sessionId === savedSessId) {
+                    currentStudentSessionId = savedSessId;
+                    await sessRef.onDisconnect().remove();
+                    await sessRef.update({ updatedAt: now });
+                    return true;
+                }
+
+                if (!existing || !existing.sessionId || (now - (Number(existing.updatedAt) || 0) >= SESSION_STALE_TIMEOUT_MS)) {
+                    currentStudentSessionId = savedSessId;
+                    localStorage.setItem(STUDENT_SESSION_ID_KEY, savedSessId);
+                    await sessRef.onDisconnect().remove();
+                    await sessRef.set({
+                        sessionId: savedSessId,
+                        adminPrivateId: String(adminPrivateId).toUpperCase(),
+                        user: username,
+                        updatedAt: now
+                    });
+                    return true;
+                }
+
+                return false;
+            } catch (err) {
+                console.error('Lỗi khôi phục phiên Học sinh:', err);
+                return false;
+            }
+        }
+
+        async function releaseStudentSessionIfOwner(adminPrivateId, username) {
+            const sessId = currentStudentSessionId || localStorage.getItem(STUDENT_SESSION_ID_KEY);
+            currentStudentSessionId = null;
+            localStorage.removeItem(STUDENT_SESSION_ID_KEY);
+
+            if (!adminPrivateId || !username || !sessId) return;
+            const stuKey = encodeStudentSessionKey(adminPrivateId, username);
+            const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+            try {
+                await sessRef.onDisconnect().cancel();
+                const snap = await sessRef.once('value');
+                const val = snap.val();
+                if (val && val.sessionId === sessId) {
+                    await sessRef.remove();
+                }
+            } catch (_) {}
+        }
+
+        async function touchStudentSessionHeartbeat() {
+            if (!currentStudentSession?.adminPrivateId || !currentStudentSession?.user || !currentStudentSessionId) return;
+            const stuKey = encodeStudentSessionKey(currentStudentSession.adminPrivateId, currentStudentSession.user);
+            const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+            try {
+                const snap = await sessRef.once('value');
+                const val = snap.val();
+                if (val && val.sessionId === currentStudentSessionId) {
+                    await sessRef.onDisconnect().remove();
+                    await sessRef.update({ updatedAt: Date.now() });
+                }
+            } catch (_) {}
+        }
+
+        function startStudentHeartbeat() {
+            stopStudentHeartbeat();
+            touchStudentSessionHeartbeat();
+            studentHeartbeatTimer = setInterval(() => {
+                if (currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
+                    touchStudentSessionHeartbeat();
+                }
+            }, 3000);
+        }
+
+        function stopStudentHeartbeat() {
+            if (studentHeartbeatTimer) {
+                clearInterval(studentHeartbeatTimer);
+                studentHeartbeatTimer = null;
+            }
+        }
+
+        // =========================================================================
+        // TRẠNG THÁI KHÓA & LỊCH MỞ ĐỀ
         // =========================================================================
         function getExamAccessState(exam, nowTs = Date.now()) {
             if (!exam) return { canTake: false, reason: 'Không tồn tại', label: 'Đã khóa', tone: 'rose' };
@@ -354,7 +480,7 @@
             if (exam.isLocked) {
                 return {
                     canTake: false,
-                    reason: 'Đề thi hiện đang bị Admin khóa.',
+                    reason: 'Đề thi đang bị Admin khóa.',
                     label: 'Đang khóa',
                     tone: 'rose'
                 };
@@ -407,9 +533,7 @@
                 return {
                     canTake: true,
                     reason: '',
-                    label: closeTs
-                        ? `Đang mở (đến ${new Date(closeTs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ${new Date(closeTs).toLocaleDateString('vi-VN')})`
-                        : 'Đang mở',
+                    label: closeTs ? `Đang mở (đến ${new Date(closeTs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ${new Date(closeTs).toLocaleDateString('vi-VN')})` : 'Đang mở',
                     tone: 'emerald'
                 };
             }
@@ -422,77 +546,9 @@
             };
         }
 
-        function updateStudentConnectionBadge(connected) {
-            const badge = document.getElementById('student-rtdb-status-badge');
-            if (!badge) return;
-            if (connected) {
-                badge.className = 'hidden md:inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold';
-                badge.textContent = 'Realtime Online';
-            } else {
-                badge.className = 'hidden md:inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold';
-                badge.textContent = 'Đang kết nối...';
-            }
-        }
-
-        function attachStudentRealtimeListeners() {
-            if (realtimeListenersAttached) return;
-            realtimeListenersAttached = true;
-
-            rtdb.ref('.info/connected').on('value', (snap) => {
-                updateStudentConnectionBadge(Boolean(snap.val()));
-            });
-
-            rtdb.ref('students').on('value', (snap) => {
-                studentsMap = snap.val() || {};
-                syncCurrentStudentAccountState();
-            }, (err) => {
-                console.error(err);
-                showToast('Lỗi đọc dữ liệu học sinh từ Firebase. Kiểm tra Rules Realtime Database!', 'error');
-            });
-
-            rtdb.ref('exams').on('value', (snap) => {
-                examsMap = snap.val() || {};
-                refreshStudentCollections();
-            });
-
-            rtdb.ref('submissions').on('value', (snap) => {
-                submissionsMap = snap.val() || {};
-                refreshStudentCollections();
-            });
-        }
-
-        function syncCurrentStudentAccountState() {
-            if (!currentStudentSession) return;
-            const myPid = String(currentStudentSession.adminPrivateId || '').toUpperCase();
-            const myUser = String(currentStudentSession.user || '').toLowerCase();
-
-            const matched = Object.values(studentsMap || {}).find(
-                s => s &&
-                     String(s.adminPrivateId || '').toUpperCase() === myPid &&
-                     String(s.user || '').toLowerCase() === myUser
-            );
-
-            if (!matched) {
-                showToast('Tài khoản học sinh của bạn đã bị Admin xóa!', 'warning');
-                handleStudentLogout(true);
-                return;
-            }
-
-            if (matched.disabled) {
-                showToast('Tài khoản học sinh của bạn đã bị Admin vô hiệu hóa!', 'warning');
-                handleStudentLogout(true);
-                return;
-            }
-
-            currentStudentSession = {
-                ...currentStudentSession,
-                fullName: matched.fullName || currentStudentSession.fullName,
-                disabled: false
-            };
-            localStorage.setItem(STUDENT_AUTH_SESSION_KEY, JSON.stringify(currentStudentSession));
-            applyStudentSessionUI(currentStudentSession);
-        }
-
+        // =========================================================================
+        // ĐĂNG NHẬP & ĐỒNG BỘ REALTIME HỌC SINH
+        // =========================================================================
         function applyStudentAuthState(isLoggedIn) {
             const loginScreen = document.getElementById('student-login-screen');
             const mainContent = document.getElementById('student-main-content');
@@ -507,52 +563,128 @@
 
         function applyStudentSessionUI(sessionObj) {
             currentStudentSession = sessionObj;
-            const badge = document.getElementById('student-greeting-badge');
-            const pidBadge = document.getElementById('student-pid-badge');
-            if (badge) {
-                badge.textContent = `HS: ${sessionObj.fullName || sessionObj.user}`;
-            }
-            if (pidBadge) {
-                pidBadge.textContent = `ID: ${String(sessionObj.adminPrivateId || '').toUpperCase()}`;
+            const nameEl = document.getElementById('header-student-name');
+            const pidEl = document.getElementById('header-student-pid-badge');
+            if (nameEl) nameEl.textContent = sessionObj.fullName || sessionObj.user;
+            if (pidEl) pidEl.textContent = `ID: ${String(sessionObj.adminPrivateId || '').toUpperCase()}`;
+        }
+
+        function updateStudentConnectionBadge(connected) {
+            const badge = document.getElementById('student-rtdb-status-badge');
+            if (!badge) return;
+            if (connected) {
+                badge.className = 'px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold';
+                badge.textContent = 'Realtime Online';
+            } else {
+                badge.className = 'px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold';
+                badge.textContent = 'Đang kết nối...';
             }
         }
 
-        function handleStudentLogin(e) {
-            e.preventDefault();
-            const pid = document.getElementById('student-admin-pid-input').value.trim().toUpperCase();
-            const u = document.getElementById('student-username-input').value.trim();
-            const p = document.getElementById('student-password-input').value;
-            const errEl = document.getElementById('student-login-error');
+        function attachStudentRealtimeListeners() {
+            if (realtimeListenersAttached) return;
+            realtimeListenersAttached = true;
 
-            if (!pid) {
-                errEl.textContent = 'Vui lòng nhập ID Private của Admin!';
-                errEl.classList.remove('hidden');
+            rtdb.ref('.info/connected').on('value', (snap) => {
+                updateStudentConnectionBadge(Boolean(snap.val()));
+                if (snap.val() && currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
+                    touchStudentSessionHeartbeat();
+                }
+            });
+
+            rtdb.ref('students').on('value', (snap) => {
+                studentsMap = snap.val() || {};
+                syncCurrentStudentSessionWithCloud();
+            });
+
+            rtdb.ref('exams').on('value', (snap) => {
+                examsMap = snap.val() || {};
+                refreshStudentCollections();
+            });
+
+            rtdb.ref('submissions').on('value', (snap) => {
+                submissionsMap = snap.val() || {};
+                refreshStudentCollections();
+            });
+        }
+
+        function syncCurrentStudentSessionWithCloud() {
+            if (!currentStudentSession?.user || !currentStudentSession?.adminPrivateId) return;
+            const stuKey = encodeStudentSessionKey(currentStudentSession.adminPrivateId, currentStudentSession.user);
+            const cloudAcc = studentsMap[stuKey] || Object.values(studentsMap || {}).find(
+                s => s &&
+                     String(s.user || '').toLowerCase() === String(currentStudentSession.user).toLowerCase() &&
+                     String(s.adminPrivateId || '').toUpperCase() === String(currentStudentSession.adminPrivateId).toUpperCase()
+            );
+
+            if (!cloudAcc) {
+                showToast('Tài khoản học sinh của bạn đã bị Admin xóa!', 'warning');
+                handleStudentLogout(true);
                 return;
             }
 
-            const allStudents = Object.values(studentsMap || {}).filter(s => s && s.user);
+            if (cloudAcc.disabled) {
+                showToast('Tài khoản học sinh của bạn đã bị Admin vô hiệu hóa!', 'warning');
+                handleStudentLogout(true);
+                return;
+            }
+
+            const updated = {
+                ...currentStudentSession,
+                fullName: cloudAcc.fullName || currentStudentSession.fullName,
+                disabled: false
+            };
+            currentStudentSession = updated;
+            localStorage.setItem(STUDENT_AUTH_SESSION_KEY, JSON.stringify(updated));
+            applyStudentSessionUI(updated);
+        }
+
+        async function handleStudentLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('student-username-input').value.trim();
+            const p = document.getElementById('student-password-input').value;
+            const pid = document.getElementById('student-private-id-input').value.trim().toUpperCase();
+            const errEl = document.getElementById('student-login-error');
+            const submitBtn = document.getElementById('student-login-submit-btn');
+
+            const allStudents = Object.values(studentsMap || {}).filter(Boolean);
             const matched = allStudents.find(
-                acc => String(acc.adminPrivateId || '').toUpperCase() === pid &&
-                     String(acc.user).toLowerCase() === u.toLowerCase() &&
-                     acc.pass === p
+                s => String(s.user || '').toLowerCase() === u.toLowerCase() &&
+                     s.pass === p &&
+                     String(s.adminPrivateId || '').toUpperCase() === pid
             );
 
             if (!matched) {
-                errEl.textContent = 'Sai ID Private, tài khoản hoặc mật khẩu học sinh (hoặc tài khoản chưa được Admin cấp)!';
+                errEl.textContent = 'Sai Tên đăng nhập, Mật khẩu hoặc ID Private của Admin!';
                 errEl.classList.remove('hidden');
                 return;
             }
 
             if (matched.disabled) {
-                errEl.textContent = 'Tài khoản học sinh này đang bị tạm khóa bởi Admin!';
+                errEl.textContent = 'Tài khoản học sinh này đã bị Admin vô hiệu hóa!';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang kiểm tra trạng thái đăng nhập...';
+
+            const allowed = await acquireStudentSessionForNewLogin(pid, matched.user);
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Vào phòng thi';
+
+            if (!allowed) {
+                errEl.textContent = 'Tài khoản này đang được đăng nhập trên thiết bị khác! Không thể đăng nhập thêm máy mới.';
                 errEl.classList.remove('hidden');
                 return;
             }
 
             errEl.classList.add('hidden');
             const sessionData = {
-                user: matched.user,
+                id: matched.id,
                 fullName: matched.fullName || matched.user,
+                user: matched.user,
                 adminPrivateId: pid,
                 disabled: false,
                 loggedInAt: Date.now()
@@ -560,19 +692,17 @@
             localStorage.setItem(STUDENT_AUTH_SESSION_KEY, JSON.stringify(sessionData));
             applyStudentSessionUI(sessionData);
             applyStudentAuthState(true);
+            startStudentHeartbeat();
             refreshStudentCollections();
             showToast(`Chào mừng ${sessionData.fullName} vào phòng thi!`, 'success');
         }
 
-        function handleStudentLogout(skipConfirm = false) {
-            const doLogout = () => {
-                if (timerInterval) {
-                    clearInterval(timerInterval);
-                    timerInterval = null;
-                }
+        async function handleStudentLogout(skipConfirm = false) {
+            const doLogout = async () => {
+                clearCountdownTimer();
                 activeExam = null;
-                activeAnswers = {};
-                selectedStudentSubmissionId = null;
+                await releaseStudentSessionIfOwner(currentStudentSession?.adminPrivateId, currentStudentSession?.user);
+                stopStudentHeartbeat();
                 localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
                 currentStudentSession = null;
                 document.getElementById('student-password-input').value = '';
@@ -580,26 +710,35 @@
             };
 
             if (skipConfirm) {
-                doLogout();
+                await doLogout();
                 return;
             }
 
-            showCustomConfirm(
-                'Đăng xuất tài khoản học sinh',
-                'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản học sinh hiện tại?',
-                doLogout
-            );
+            showCustomConfirm('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản học sinh?', doLogout);
         }
 
-        function checkStudentAuthOnLoad() {
+        async function checkStudentAuthOnLoad() {
             try {
                 const raw = localStorage.getItem(STUDENT_AUTH_SESSION_KEY);
-                if (raw) {
+                const savedSessId = localStorage.getItem(STUDENT_SESSION_ID_KEY);
+                if (raw && savedSessId) {
                     const parsed = JSON.parse(raw);
                     if (parsed && parsed.user && parsed.adminPrivateId) {
-                        applyStudentSessionUI(parsed);
-                        applyStudentAuthState(true);
-                        return true;
+                        const ok = await resumeStudentSessionIfOwned(parsed.adminPrivateId, parsed.user, savedSessId);
+                        if (ok) {
+                            applyStudentSessionUI(parsed);
+                            applyStudentAuthState(true);
+                            startStudentHeartbeat();
+                            return true;
+                        } else {
+                            localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
+                            localStorage.removeItem(STUDENT_SESSION_ID_KEY);
+                            const errEl = document.getElementById('student-login-error');
+                            if (errEl) {
+                                errEl.textContent = 'Tài khoản này đang được sử dụng trên thiết bị khác.';
+                                errEl.classList.remove('hidden');
+                            }
+                        }
                     }
                 }
             } catch (_) {}
@@ -607,6 +746,15 @@
             return false;
         }
 
+        window.addEventListener('beforeunload', () => {
+            if (currentStudentSession?.user && currentStudentSession?.adminPrivateId && currentStudentSessionId) {
+                releaseStudentSessionIfOwner(currentStudentSession.adminPrivateId, currentStudentSession.user);
+            }
+        });
+
+        // =========================================================================
+        // HIỂN THỊ DANH SÁCH ĐỀ & LỊCH SỬ BÀI LÀM
+        // =========================================================================
         function refreshStudentCollections() {
             const myPid = String(currentStudentSession?.adminPrivateId || '').toUpperCase();
             const myUser = String(currentStudentSession?.user || '').toLowerCase();
@@ -614,49 +762,432 @@
             const allExams = Object.values(examsMap || {}).filter(Boolean);
             const allSubs = Object.values(submissionsMap || {}).filter(Boolean);
 
-            const filteredExams = myPid
-                ? allExams.filter(ex => String(ex.adminPrivateId || '').toUpperCase() === myPid)
+            availableExams = myPid
+                ? allExams
+                    .filter(ex => String(ex.adminPrivateId || '').toUpperCase() === myPid)
+                    .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0))
                 : [];
 
-            const filteredSubs = (myPid && myUser)
-                ? allSubs.filter(sub =>
-                    String(sub.adminPrivateId || '').toUpperCase() === myPid &&
-                    String(sub.studentUser || '').toLowerCase() === myUser
-                )
+            mySubmissions = (myPid && myUser)
+                ? allSubs
+                    .filter(s =>
+                        String(s.adminPrivateId || '').toUpperCase() === myPid &&
+                        String(s.studentUser || '').toLowerCase() === myUser
+                    )
+                    .sort((a, b) => (b.submittedAtTs || 0) - (a.submittedAtTs || 0))
                 : [];
 
-            filteredExams.sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
-            filteredSubs.sort((a, b) => (b.submittedAtTs || 0) - (a.submittedAtTs || 0));
+            document.getElementById('stu-badge-exams').textContent = availableExams.length;
+            document.getElementById('stu-badge-history').textContent = mySubmissions.length;
 
-            cachedStudentExams = filteredExams;
-            cachedStudentSubmissions = filteredSubs;
+            renderStudentExamsGrid();
+            renderStudentHistoryList();
 
-            document.getElementById('badge-stu-history').textContent = filteredSubs.length;
-            renderStudentExamsLobby();
-            renderStudentSubmissionsHistory();
-
-            if (selectedStudentSubmissionId) {
-                const exists = cachedStudentSubmissions.some(s => s.id === selectedStudentSubmissionId);
-                if (exists) {
-                    openStudentSubmissionDetail(selectedStudentSubmissionId);
+            if (selectedHistorySubId) {
+                const stillThere = mySubmissions.some(s => s.id === selectedHistorySubId);
+                if (stillThere) {
+                    openStudentHistoryDetail(selectedHistorySubId);
                 } else {
-                    selectedStudentSubmissionId = null;
-                    document.getElementById('stu-detail-panel').classList.add('hidden');
-                    document.getElementById('stu-detail-placeholder').classList.remove('hidden');
+                    selectedHistorySubId = null;
+                    document.getElementById('student-history-detail').classList.add('hidden');
+                    document.getElementById('student-history-placeholder').classList.remove('hidden');
                 }
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            attachStudentRealtimeListeners();
-            checkStudentAuthOnLoad();
-            lobbyStatusTimer = setInterval(() => {
-                if (cachedStudentExams.length > 0 && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
-                    renderStudentExamsLobby();
+        function renderStudentExamsGrid() {
+            const grid = document.getElementById('student-exams-grid');
+            if (!grid) return;
+
+            if (availableExams.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-slate-400 space-y-2 border-2 border-dashed border-slate-200 rounded-2xl">
+                        <p class="text-sm font-semibold text-slate-600">Chưa có đề thi nào thuộc ID Private này</p>
+                        <p class="text-xs">Vui lòng chờ Admin xuất bản đề thi mới.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const now = Date.now();
+            const badgeToneMap = {
+                emerald: 'bg-emerald-100 text-emerald-800',
+                rose: 'bg-rose-100 text-rose-800',
+                amber: 'bg-amber-100 text-amber-800',
+                slate: 'bg-slate-200 text-slate-700'
+            };
+
+            grid.innerHTML = availableExams.map(ex => {
+                const st = getExamAccessState(ex, now);
+                return `
+                    <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs flex flex-col">
+                        <div class="h-44 bg-slate-100 relative overflow-hidden flex items-center justify-center border-b border-slate-100">
+                            <img src="${ex.pages?.[0]?.dataUrl || ''}" alt="${escapeHtml(ex.title)}" class="max-h-full max-w-full object-contain">
+                            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-semibold">
+                                ${ex.pages?.length || 0} trang
+                            </span>
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col justify-between space-y-4">
+                            <div>
+                                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeToneMap[st.tone] || 'bg-slate-100 text-slate-700'}">
+                                    ${escapeHtml(st.label)}
+                                </span>
+                                <h3 class="font-bold text-slate-900 text-sm mt-2 line-clamp-2">${escapeHtml(ex.title)}</h3>
+                                <p class="text-xs text-slate-500 mt-1">${ex.questions?.length || 0} câu hỏi • Thời gian làm bài: ${ex.durationMinutes} phút</p>
+                                ${!st.canTake ? `<p class="text-xs text-rose-600 font-medium mt-1.5">${escapeHtml(st.reason)}</p>` : ''}
+                            </div>
+
+                            <button type="button" ${st.canTake ? `onclick="startExamSession('${ex.id}')"` : 'disabled'} class="w-full py-2.5 rounded-xl text-xs font-bold transition ${st.canTake ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                                ${st.canTake ? 'Bắt đầu làm bài' : 'Không thể làm bài'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // LÀM BÀI THI & NỘP BÀI
+        // =========================================================================
+        function startExamSession(examId) {
+            const ex = availableExams.find(e => e.id === examId);
+            if (!ex) return;
+
+            const st = getExamAccessState(ex, Date.now());
+            if (!st.canTake) {
+                showToast(st.reason || 'Đề thi hiện không mở.', 'warning');
+                return;
+            }
+
+            activeExam = ex;
+            activeExamPageIdx = 0;
+            studentAnswers = {};
+            examStartedAtTs = Date.now();
+            const durationSec = Math.max(60, (parseInt(ex.durationMinutes, 10) || 45) * 60);
+            examDeadlineTs = examStartedAtTs + durationSec * 1000;
+
+            document.getElementById('active-exam-title').textContent = ex.title;
+            document.getElementById('active-exam-subtitle').textContent = `${ex.questions?.length || 0} câu hỏi • Thời gian: ${ex.durationMinutes} phút`;
+
+            renderStudentExamPages();
+            renderStudentAnswerSheet();
+            updateAnsweredProgress();
+            switchStudentTab('exam');
+
+            clearCountdownTimer();
+            updateCountdownDisplay();
+            countdownInterval = setInterval(() => {
+                updateCountdownDisplay();
+                if (Date.now() >= examDeadlineTs) {
+                    clearCountdownTimer();
+                    showToast('Hết giờ làm bài! Hệ thống tự động nộp bài.', 'info');
+                    submitActiveExam(true);
                 }
-            }, 30000);
-        });
+            }, 1000);
+        }
+
+        function clearCountdownTimer() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+        }
+
+        function updateCountdownDisplay() {
+            const el = document.getElementById('exam-countdown-display');
+            if (!el || !examDeadlineTs) return;
+            const remSec = Math.max(0, Math.floor((examDeadlineTs - Date.now()) / 1000));
+            const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+            const ss = String(remSec % 60).padStart(2, '0');
+            el.textContent = `${mm}:${ss}`;
+        }
+
+        function renderStudentExamPages() {
+            const box = document.getElementById('student-exam-pages-box');
+            const indicator = document.getElementById('student-page-indicator');
+            const pages = activeExam?.pages || [];
+
+            if (pages.length === 0) {
+                indicator.textContent = '0 / 0';
+                box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Không có ảnh trang đề.</p>`;
+                return;
+            }
+
+            indicator.textContent = `${activeExamPageIdx + 1} / ${pages.length}`;
+            const page = pages[activeExamPageIdx];
+            box.innerHTML = `
+                <div class="space-y-2">
+                    <div class="text-xs font-semibold text-slate-600">Trang ${page.pageNumber || (activeExamPageIdx + 1)} / ${pages.length}</div>
+                    <img src="${page.dataUrl}" alt="Trang ${activeExamPageIdx + 1}" class="w-full h-auto rounded-lg bg-white border border-slate-200 shadow-xs">
+                </div>
+            `;
+        }
+
+        function changeStudentExamPage(delta) {
+            const pages = activeExam?.pages || [];
+            if (pages.length === 0) return;
+            const next = activeExamPageIdx + delta;
+            if (next >= 0 && next < pages.length) {
+                activeExamPageIdx = next;
+                renderStudentExamPages();
+            }
+        }
+
+        function renderStudentAnswerSheet() {
+            const sheet = document.getElementById('student-answer-sheet');
+            const questions = activeExam?.questions || [];
+            sheet.innerHTML = questions.map(q => {
+                const opts = q.type === 'tf' ? ['Đúng', 'Sai'] : ['A', 'B', 'C', 'D'];
+                const chosen = studentAnswers[q.number] || '';
+                return `
+                    <div class="p-3 rounded-xl border ${chosen ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-900 w-16">Câu ${q.number}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${opts.map(opt => {
+                                const isSel = chosen === opt;
+                                return `
+                                    <button type="button" onclick="selectStudentAnswer(${q.number}, '${opt}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${isSel ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                                        ${opt}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectStudentAnswer(qNum, ans) {
+            if (studentAnswers[qNum] === ans) {
+                delete studentAnswers[qNum];
+            } else {
+                studentAnswers[qNum] = ans;
+            }
+            renderStudentAnswerSheet();
+            updateAnsweredProgress();
+        }
+
+        function updateAnsweredProgress() {
+            const total = activeExam?.questions?.length || 0;
+            const done = Object.keys(studentAnswers).filter(k => Boolean(studentAnswers[k])).length;
+            const el = document.getElementById('answered-progress-text');
+            if (el) el.textContent = `${done}/${total}`;
+        }
+
+        function confirmExitActiveExam() {
+            showCustomConfirm('Thoát bài thi', 'Nếu thoát bây giờ, bài làm hiện tại sẽ không được lưu. Bạn có chắc chắn?', () => {
+                clearCountdownTimer();
+                activeExam = null;
+                studentAnswers = {};
+                switchStudentTab('lobby');
+            });
+        }
+
+        function confirmSubmitActiveExam(autoSubmit = false) {
+            if (autoSubmit) {
+                submitActiveExam(true);
+                return;
+            }
+            const total = activeExam?.questions?.length || 0;
+            const done = Object.keys(studentAnswers).filter(k => Boolean(studentAnswers[k])).length;
+            showCustomConfirm(
+                'Xác nhận nộp bài',
+                `Bạn đã làm ${done}/${total} câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`,
+                () => submitActiveExam(false)
+            );
+        }
+
+        async function submitActiveExam(autoSubmit = false) {
+            if (!activeExam || !currentStudentSession) return;
+            clearCountdownTimer();
+
+            const questions = activeExam.questions || [];
+            const totalQ = questions.length || 1;
+            const pointsPerQ = 10 / totalQ;
+
+            let correctCount = 0;
+            let wrongCount = 0;
+            let unansweredCount = 0;
+
+            const details = questions.map(q => {
+                const stuAns = studentAnswers[q.number] || '';
+                const corrAns = q.correctAnswer || '';
+                let status = 'unanswered';
+                let earned = 0;
+
+                if (!stuAns) {
+                    unansweredCount++;
+                } else if (String(stuAns).trim().toLowerCase() === String(corrAns).trim().toLowerCase()) {
+                    status = 'correct';
+                    earned = pointsPerQ;
+                    correctCount++;
+                } else {
+                    status = 'wrong';
+                    wrongCount++;
+                }
+
+                return {
+                    number: q.number,
+                    type: q.type || 'mcq',
+                    studentAnswer: stuAns,
+                    correctAnswer: corrAns,
+                    status,
+                    earned,
+                    adminComment: ''
+                };
+            });
+
+            const score10 = Math.min(10, Math.max(0, correctCount * pointsPerQ));
+            const nowTs = Date.now();
+            const timeTakenSeconds = Math.max(0, Math.floor((nowTs - (examStartedAtTs || nowTs)) / 1000));
+            const subId = 'sub_' + nowTs + '_' + Math.random().toString(36).slice(2, 6);
+
+            const submissionObj = {
+                id: subId,
+                examId: activeExam.id,
+                examTitle: activeExam.title,
+                adminPrivateId: String(currentStudentSession.adminPrivateId || '').toUpperCase(),
+                studentUser: currentStudentSession.user,
+                studentName: currentStudentSession.fullName || currentStudentSession.user,
+                score10: Number(score10.toFixed(2)),
+                correctCount,
+                wrongCount,
+                unansweredCount,
+                totalQuestions: questions.length,
+                timeTakenSeconds,
+                autoSubmitted: Boolean(autoSubmit),
+                overallComment: '',
+                hasAdminFeedback: false,
+                details,
+                submittedAtTs: nowTs,
+                submittedAt: new Date(nowTs).toLocaleString('vi-VN')
+            };
+
+            try {
+                await rtdb.ref(`submissions/${subId}`).set(submissionObj);
+                activeExam = null;
+                studentAnswers = {};
+                selectedHistorySubId = subId;
+                showToast(`Nộp bài thành công! Điểm của bạn: ${submissionObj.score10.toFixed(2)} / 10`, 'success');
+                switchStudentTab('history');
+                openStudentHistoryDetail(subId);
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi nộp bài lên Firebase! Vui lòng thử lại.', 'error');
+            }
+        }
+
+        // =========================================================================
+        // LỊCH SỬ BÀI LÀM & XEM NHẬN XÉT
+        // =========================================================================
+        function renderStudentHistoryList() {
+            const container = document.getElementById('student-history-list');
+            if (!container) return;
+
+            if (mySubmissions.length === 0) {
+                container.innerHTML = `
+                    <div class="py-12 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl p-4">
+                        Bạn chưa nộp bài thi nào.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = mySubmissions.map(sub => {
+                const isSel = sub.id === selectedHistorySubId;
+                const details = Array.isArray(sub.details) ? sub.details : [];
+                const hasFb = Boolean(sub.hasAdminFeedback) || Boolean(sub.overallComment) || details.some(d => Boolean(d?.adminComment));
+
+                return `
+                    <div onclick="openStudentHistoryDetail('${sub.id}')" class="p-3.5 rounded-xl border cursor-pointer transition ${isSel ? 'border-emerald-500 bg-emerald-50/50 shadow-xs' : 'border-slate-200 hover:border-emerald-300 bg-white'}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(sub.examTitle)}</div>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold shrink-0">
+                                ${Number(sub.score10 || 0).toFixed(2)} đ
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                            <span>${escapeHtml(sub.submittedAt || '')}</span>
+                            ${hasFb
+                                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold">Có nhận xét Admin</span>`
+                                : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">Chờ nhận xét</span>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openStudentHistoryDetail(subId) {
+            const sub = mySubmissions.find(s => s.id === subId);
+            if (!sub) return;
+
+            selectedHistorySubId = subId;
+            renderStudentHistoryList();
+
+            document.getElementById('student-history-placeholder').classList.add('hidden');
+            document.getElementById('student-history-detail').classList.remove('hidden');
+
+            document.getElementById('hist-exam-title').textContent = sub.examTitle;
+            document.getElementById('hist-submitted-at').textContent = `Nộp lúc: ${sub.submittedAt || '--'}${sub.reviewedAt ? ` • Admin nhận xét lúc: ${sub.reviewedAt}` : ''}`;
+            document.getElementById('hist-score').textContent = `${Number(sub.score10 || 0).toFixed(2)} / 10`;
+
+            const overallTextEl = document.getElementById('hist-overall-comment-text');
+            overallTextEl.textContent = sub.overallComment
+                ? sub.overallComment
+                : 'Admin chưa để lại nhận xét tổng quát cho bài này.';
+
+            const details = Array.isArray(sub.details) ? sub.details : [];
+            const qListEl = document.getElementById('hist-questions-list');
+            qListEl.innerHTML = details.map(item => {
+                let badge = '';
+                let boxClass = 'border-slate-200 bg-white';
+                if (item.status === 'correct') {
+                    badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold">Đúng</span>`;
+                    boxClass = 'border-emerald-200 bg-emerald-50/30';
+                } else if (item.status === 'wrong') {
+                    badge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Sai</span>`;
+                    boxClass = 'border-rose-200 bg-rose-50/30';
+                } else {
+                    badge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold">Chưa làm</span>`;
+                }
+
+                return `
+                    <div class="p-3 rounded-xl border ${boxClass} space-y-1.5">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-bold text-slate-900">Câu ${item.number}:</span>
+                                <span>Bạn chọn: <strong>${escapeHtml(item.studentAnswer || '(Bỏ trống)')}</strong></span>
+                                <span class="text-slate-400">|</span>
+                                <span>Đáp án đúng: <strong class="text-emerald-700">${escapeHtml(item.correctAnswer)}</strong></span>
+                            </div>
+                            ${badge}
+                        </div>
+                        ${item.adminComment
+                            ? `<div class="text-xs text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5">
+                                   <strong>Nhận xét của Admin:</strong> ${escapeHtml(item.adminComment)}
+                               </div>`
+                            : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // ĐIỀU HƯỚNG TAB & TIỆN ÍCH
+        // =========================================================================
+        function switchStudentTab(tab) {
+            currentStudentTab = tab;
+            ['lobby', 'exam', 'history'].forEach(t => {
+                const sec = document.getElementById(`stu-tab-${t}`);
+                const btn = document.getElementById(`stu-tab-btn-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tab);
+                if (btn) {
+                    btn.className = t === tab
+                        ? 'px-3 py-1.5 rounded-lg font-semibold bg-white text-emerald-700 shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
+                        : 'px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 whitespace-nowrap';
+                }
+            });
+        }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -669,7 +1200,7 @@
                 info: 'bg-slate-800 text-white border-slate-900'
             };
             toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium fade-in ${colors[type] || colors.info}`;
-            toast.innerHTML = `<span class="flex-1">${message}</span>`;
+            toast.innerHTML = `<span class="flex-1">${escapeHtml(message)}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';
@@ -696,465 +1227,6 @@
             };
         }
 
-        function switchStudentView(viewName) {
-            ['lobby', 'exam-room', 'history'].forEach(v => {
-                const el = document.getElementById(`view-${v}`);
-                if (el) el.classList.toggle('hidden', v !== viewName);
-            });
-
-            const btnLobby = document.getElementById('btn-view-lobby');
-            const btnHistory = document.getElementById('btn-view-history');
-
-            if (viewName === 'lobby') {
-                btnLobby.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5';
-                btnHistory.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
-                refreshStudentCollections();
-            } else if (viewName === 'history') {
-                btnHistory.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5';
-                btnLobby.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
-                refreshStudentCollections();
-            }
-        }
-
-        // =========================================================================
-        // DANH SÁCH ĐỀ THI CHO HỌC SINH (CÓ KIỂM TRA KHÓA & LỊCH MỞ)
-        // =========================================================================
-        function renderStudentExamsLobby() {
-            const grid = document.getElementById('student-exams-grid');
-            const exams = cachedStudentExams;
-
-            if (exams.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full py-16 text-center text-slate-400 space-y-2 border-2 border-dashed border-slate-200 rounded-2xl">
-                        <p class="text-sm font-semibold text-slate-600">Chưa có đề thi nào được xuất bản</p>
-                        <p class="text-xs">Hãy đợi Admin đăng đề thi thuộc ID Private của bạn trên hệ thống.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            const now = Date.now();
-            const badgeStyleMap = {
-                emerald: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                rose: 'bg-rose-100 text-rose-800 border-rose-200',
-                amber: 'bg-amber-100 text-amber-800 border-amber-200',
-                slate: 'bg-slate-200 text-slate-700 border-slate-300'
-            };
-
-            grid.innerHTML = exams.map(ex => {
-                const st = getExamAccessState(ex, now);
-                return `
-                    <div class="rounded-2xl border ${st.canTake ? 'border-slate-200 hover:shadow-md' : 'border-slate-200/90 opacity-90'} bg-white overflow-hidden shadow-xs transition flex flex-col">
-                        <div class="h-44 bg-slate-100 relative overflow-hidden flex items-center justify-center border-b border-slate-100">
-                            <img src="${ex.pages?.[0]?.dataUrl || ''}" alt="${escapeHtml(ex.title)}" class="max-h-full max-w-full object-contain">
-                            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-semibold">
-                                ${ex.pages?.length || 0} trang đề gốc
-                            </span>
-                            <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${badgeStyleMap[st.tone] || badgeStyleMap.slate}">
-                                ${escapeHtml(st.label)}
-                            </span>
-                        </div>
-                        <div class="p-4 flex-1 flex flex-col justify-between space-y-4">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${escapeHtml(ex.title)}</h3>
-                                <div class="mt-2 flex items-center gap-3 text-xs text-slate-500">
-                                    <span class="font-semibold text-indigo-700">${ex.questions?.length || 0} câu hỏi</span>
-                                    <span>•</span>
-                                    <span class="font-semibold text-amber-700">${ex.durationMinutes || 45} phút</span>
-                                </div>
-                                ${!st.canTake
-                                    ? `<p class="mt-2 text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">${escapeHtml(st.reason)}</p>`
-                                    : ''}
-                            </div>
-
-                            ${st.canTake
-                                ? `<button onclick="startExamById('${ex.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5">
-                                       <i data-lucide="play" class="w-4 h-4"></i>
-                                       <span>Bắt đầu làm bài</span>
-                                   </button>`
-                                : `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed flex items-center justify-center gap-1.5">
-                                       <i data-lucide="lock" class="w-4 h-4"></i>
-                                       <span>Chưa thể vào làm bài</span>
-                                   </button>`}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // =========================================================================
-        // VÀO PHÒNG THI & LÀM BÀI
-        // =========================================================================
-        function startExamById(examId) {
-            const exam = cachedStudentExams.find(e => e.id === examId);
-            if (!exam) {
-                showToast('Không tìm thấy đề thi này!', 'error');
-                return;
-            }
-
-            const st = getExamAccessState(exam, Date.now());
-            if (!st.canTake) {
-                showToast(st.reason || 'Đề thi hiện không mở để làm bài!', 'warning');
-                renderStudentExamsLobby();
-                return;
-            }
-
-            activeExam = exam;
-            activeAnswers = {};
-            activePageIdx = 0;
-            activeZoom = 1.0;
-            isSubmittingExam = false;
-            examStartedAtTs = Date.now();
-            remainingSeconds = (parseInt(exam.durationMinutes, 10) || 45) * 60;
-
-            document.getElementById('room-exam-title').textContent = exam.title;
-            document.getElementById('room-zoom-label').textContent = '100%';
-
-            switchStudentView('exam-room');
-            renderExamPageViewer();
-            renderExamAnswerSheet();
-            updateExamProgressLabel();
-            startCountdownTimer();
-        }
-
-        function startCountdownTimer() {
-            if (timerInterval) clearInterval(timerInterval);
-            updateTimerDisplay();
-
-            timerInterval = setInterval(() => {
-                remainingSeconds--;
-                updateTimerDisplay();
-
-                if (remainingSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    timerInterval = null;
-                    showToast('Hết giờ làm bài! Hệ thống đang tự động nộp bài...', 'warning');
-                    submitActiveExam(true);
-                }
-            }, 1000);
-        }
-
-        function updateTimerDisplay() {
-            const safeSec = Math.max(0, remainingSeconds);
-            const mins = Math.floor(safeSec / 60);
-            const secs = safeSec % 60;
-            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-            const el = document.getElementById('room-timer-display');
-            const box = document.getElementById('timer-box');
-            if (el) el.textContent = formatted;
-
-            if (box) {
-                if (safeSec <= 60) {
-                    box.className = 'px-3.5 py-2 rounded-xl bg-rose-600 text-white font-mono text-sm font-bold flex items-center gap-2 animate-pulse';
-                } else {
-                    box.className = 'px-3.5 py-2 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold flex items-center gap-2';
-                }
-            }
-        }
-
-        function renderExamPageViewer() {
-            if (!activeExam) return;
-            const pages = activeExam.pages || [];
-            const viewer = document.getElementById('room-page-viewer');
-            const indicator = document.getElementById('room-page-indicator');
-
-            if (pages.length === 0) {
-                indicator.textContent = 'Trang 0 / 0';
-                viewer.innerHTML = `<p class="text-xs text-slate-400">Đề thi không có trang ảnh.</p>`;
-                return;
-            }
-
-            const page = pages[activePageIdx];
-            indicator.textContent = `Trang ${activePageIdx + 1} / ${pages.length}`;
-            const widthPct = Math.round(activeZoom * 100);
-
-            viewer.innerHTML = `
-                <img src="${page.dataUrl}" alt="Trang ${activePageIdx + 1}" style="width: ${widthPct}%; max-width: none;" class="h-auto rounded-lg shadow-sm border border-slate-200 bg-white">
-            `;
-        }
-
-        function changeExamPage(delta) {
-            if (!activeExam || !activeExam.pages?.length) return;
-            const next = activePageIdx + delta;
-            if (next >= 0 && next < activeExam.pages.length) {
-                activePageIdx = next;
-                renderExamPageViewer();
-            }
-        }
-
-        function adjustExamZoom(delta) {
-            activeZoom = Math.min(2.0, Math.max(0.6, +(activeZoom + delta).toFixed(2)));
-            document.getElementById('room-zoom-label').textContent = `${Math.round(activeZoom * 100)}%`;
-            renderExamPageViewer();
-        }
-
-        function renderExamAnswerSheet() {
-            if (!activeExam) return;
-            const sheet = document.getElementById('room-answer-sheet');
-            const questions = activeExam.questions || [];
-
-            sheet.innerHTML = questions.map(q => {
-                const isMcq = q.type === 'mcq';
-                const choices = isMcq ? ['A', 'B', 'C', 'D'] : ['Đúng', 'Sai'];
-                const chosen = activeAnswers[q.number] || '';
-
-                return `
-                    <div class="p-3 rounded-xl border ${chosen ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
-                        <span class="font-bold text-xs sm:text-sm text-slate-900 w-16">Câu ${q.number}</span>
-                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                            ${choices.map(ch => {
-                                const selected = chosen === ch;
-                                return `
-                                    <button type="button" onclick="selectStudentAnswer(${q.number}, '${ch}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
-                                        ${ch}
-                                    </button>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function selectStudentAnswer(qNumber, choice) {
-            if (activeAnswers[qNumber] === choice) {
-                delete activeAnswers[qNumber];
-            } else {
-                activeAnswers[qNumber] = choice;
-            }
-            renderExamAnswerSheet();
-            updateExamProgressLabel();
-        }
-
-        function updateExamProgressLabel() {
-            if (!activeExam) return;
-            const total = (activeExam.questions || []).length;
-            const answered = Object.keys(activeAnswers).length;
-            document.getElementById('room-progress-text').textContent = `Đã trả lời: ${answered} / ${total} câu`;
-        }
-
-        function confirmSubmitExam() {
-            if (!activeExam) return;
-            const total = (activeExam.questions || []).length;
-            const answered = Object.keys(activeAnswers).length;
-            const unanswered = total - answered;
-
-            const msg = unanswered > 0
-                ? `Bạn còn <strong>${unanswered}</strong> câu chưa trả lời. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`
-                : `Bạn đã trả lời đủ <strong>${total}/${total}</strong> câu. Xác nhận nộp bài?`;
-
-            showCustomConfirm('Xác nhận nộp bài', msg, () => submitActiveExam(false));
-        }
-
-        function exitExamRoomWithoutSubmit() {
-            showCustomConfirm(
-                'Thoát khỏi phòng thi',
-                'Bài làm hiện tại sẽ không được lưu nếu bạn thoát khi chưa nộp. Bạn có chắc muốn thoát?',
-                () => {
-                    if (timerInterval) clearInterval(timerInterval);
-                    activeExam = null;
-                    activeAnswers = {};
-                    switchStudentView('lobby');
-                }
-            );
-        }
-
-        // =========================================================================
-        // CHẤM ĐIỂM & LƯU BÀI LÀM LÊN FIREBASE REALTIME DATABASE
-        // =========================================================================
-        async function submitActiveExam(isAutoSubmit = false) {
-            if (!activeExam || isSubmittingExam) return;
-            isSubmittingExam = true;
-
-            if (timerInterval) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-            }
-
-            const questions = activeExam.questions || [];
-            const totalQ = questions.length || 1;
-            const pointsPerQ = 10 / totalQ;
-
-            let correctCount = 0;
-            let wrongCount = 0;
-            let unansweredCount = 0;
-            let totalScore = 0;
-
-            const details = questions.map(q => {
-                const stuAns = activeAnswers[q.number] || '';
-                const corAns = q.correctAnswer || '';
-                let status = 'unanswered';
-                let earned = 0;
-
-                if (!stuAns) {
-                    status = 'unanswered';
-                    unansweredCount++;
-                } else if (String(stuAns).trim().toLowerCase() === String(corAns).trim().toLowerCase()) {
-                    status = 'correct';
-                    earned = pointsPerQ;
-                    correctCount++;
-                    totalScore += pointsPerQ;
-                } else {
-                    status = 'wrong';
-                    wrongCount++;
-                }
-
-                return {
-                    number: q.number,
-                    studentAnswer: stuAns,
-                    correctAnswer: corAns,
-                    status: status,
-                    earned: +earned.toFixed(4),
-                    adminComment: ''
-                };
-            });
-
-            const finalScore10 = Math.min(10, +totalScore.toFixed(2));
-            const timeTakenSeconds = Math.max(1, Math.floor((Date.now() - examStartedAtTs) / 1000));
-            const subId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-
-            const submissionObj = {
-                id: subId,
-                examId: activeExam.id,
-                examTitle: activeExam.title,
-                adminPrivateId: String(currentStudentSession?.adminPrivateId || activeExam.adminPrivateId || '').toUpperCase(),
-                studentUser: currentStudentSession?.user || '',
-                studentName: currentStudentSession?.fullName || currentStudentSession?.user || 'Học sinh',
-                submittedAt: new Date().toLocaleString('vi-VN'),
-                submittedAtTs: Date.now(),
-                timeTakenSeconds: timeTakenSeconds,
-                autoSubmitted: Boolean(isAutoSubmit),
-                totalQuestions: questions.length,
-                correctCount: correctCount,
-                wrongCount: wrongCount,
-                unansweredCount: unansweredCount,
-                score10: finalScore10,
-                details: details,
-                overallComment: '',
-                hasAdminFeedback: false,
-                reviewedAt: ''
-            };
-
-            try {
-                await rtdb.ref(`submissions/${subId}`).set(submissionObj);
-                activeExam = null;
-                activeAnswers = {};
-                selectedStudentSubmissionId = subId;
-
-                switchStudentView('history');
-                openStudentSubmissionDetail(subId);
-                showToast(`Nộp bài thành công! Điểm của bạn: ${finalScore10.toFixed(2)} / 10`, 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('Lỗi khi nộp bài lên Firebase Realtime Database!', 'error');
-            } finally {
-                isSubmittingExam = false;
-            }
-        }
-
-        // =========================================================================
-        // LỊCH SỬ BÀI LÀM & XEM NHẬN XÉT TỪ ADMIN
-        // =========================================================================
-        function renderStudentSubmissionsHistory() {
-            const container = document.getElementById('student-submissions-list');
-            const subs = cachedStudentSubmissions;
-
-            if (subs.length === 0) {
-                container.innerHTML = `
-                    <div class="py-12 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl p-4">
-                        Bạn chưa nộp bài thi nào. Hãy chọn một đề thi ở danh sách để bắt đầu làm bài.
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = subs.map(sub => {
-                const active = sub.id === selectedStudentSubmissionId;
-                const details = Array.isArray(sub.details) ? sub.details : [];
-                const hasComment = Boolean(sub.overallComment) || details.some(d => Boolean(d?.adminComment));
-
-                return `
-                    <div onclick="openStudentSubmissionDetail('${sub.id}')" class="p-3.5 rounded-xl border cursor-pointer transition ${active ? 'border-emerald-500 bg-emerald-50/40 shadow-xs' : 'border-slate-200 hover:border-emerald-300 bg-white'}">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(sub.examTitle)}</div>
-                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold shrink-0">
-                                ${Number(sub.score10 || 0).toFixed(2)} đ
-                            </span>
-                        </div>
-                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                            <span>Đúng ${sub.correctCount || 0}/${sub.totalQuestions || 0} • ${escapeHtml(sub.submittedAt || '')}</span>
-                            ${hasComment
-                                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">Có nhận xét Admin</span>`
-                                : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">Chờ nhận xét</span>`}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function openStudentSubmissionDetail(subId) {
-            const sub = cachedStudentSubmissions.find(s => s.id === subId);
-            if (!sub) return;
-
-            selectedStudentSubmissionId = subId;
-            renderStudentSubmissionsHistory();
-
-            document.getElementById('stu-detail-placeholder').classList.add('hidden');
-            document.getElementById('stu-detail-panel').classList.remove('hidden');
-
-            document.getElementById('stu-res-exam-title').textContent = sub.examTitle;
-            document.getElementById('stu-res-meta').textContent = `Thí sinh: ${sub.studentName} • Nộp lúc: ${sub.submittedAt || '--'}`;
-            document.getElementById('stu-res-score').textContent = `${Number(sub.score10 || 0).toFixed(2)} / 10`;
-
-            const commentEl = document.getElementById('stu-overall-comment-text');
-            const reviewedAtEl = document.getElementById('stu-reviewed-at');
-            if (sub.overallComment) {
-                commentEl.textContent = sub.overallComment;
-                commentEl.className = 'text-sm text-slate-900 font-medium whitespace-pre-line pt-1';
-            } else {
-                commentEl.textContent = 'Admin chưa nhập nhận xét tổng quát cho bài làm này.';
-                commentEl.className = 'text-sm text-slate-500 italic whitespace-pre-line pt-1';
-            }
-            reviewedAtEl.textContent = sub.reviewedAt ? `Cập nhật: ${sub.reviewedAt}` : '';
-
-            const listEl = document.getElementById('stu-res-questions-list');
-            const details = Array.isArray(sub.details) ? sub.details : [];
-            listEl.innerHTML = details.map(item => {
-                let badge = '';
-                let boxClass = 'border-slate-200 bg-white';
-
-                if (item.status === 'correct') {
-                    badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold">Đúng (+${Number(item.earned || 0).toFixed(2)}đ)</span>`;
-                    boxClass = 'border-emerald-200 bg-emerald-50/30';
-                } else if (item.status === 'wrong') {
-                    badge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Sai (0đ)</span>`;
-                    boxClass = 'border-rose-200 bg-rose-50/30';
-                } else {
-                    badge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold">Chưa làm (0đ)</span>`;
-                    boxClass = 'border-slate-300 bg-slate-50';
-                }
-
-                return `
-                    <div class="p-3 rounded-xl border ${boxClass} space-y-1.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-slate-900">Câu ${item.number}:</span>
-                                <span>Bạn chọn: <strong>${escapeHtml(item.studentAnswer || '(Bỏ trống)')}</strong></span>
-                                <span class="text-slate-400">|</span>
-                                <span>Đáp án đúng: <strong class="text-emerald-700">${escapeHtml(item.correctAnswer)}</strong></span>
-                            </div>
-                            ${badge}
-                        </div>
-                        ${item.adminComment
-                            ? `<div class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-lg px-3 py-2">
-                                   <span class="font-bold text-indigo-700">Nhận xét của Admin:</span> ${escapeHtml(item.adminComment)}
-                               </div>`
-                            : ''}
-                    </div>
-                `;
-            }).join('');
-        }
-
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
@@ -1164,6 +1236,17 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            attachStudentRealtimeListeners();
+            checkStudentAuthOnLoad();
+            scheduleRefreshTimer = setInterval(() => {
+                if (currentStudentTab === 'lobby' && availableExams.length > 0) {
+                    renderStudentExamsGrid();
+                }
+            }, 30000);
+        });
     </script>
 </body>
 </html>
