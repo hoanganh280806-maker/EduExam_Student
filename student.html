@@ -331,6 +331,7 @@
         let studentHeartbeatTimer = null;
         let realtimeListenersAttached = false;
         let lobbyStatusTimer = null;
+        let serverTimeOffsetMs = 0;
 
         let studentsMap = {};
         let examsMap = {};
@@ -348,6 +349,10 @@
         let examStartedAtTs = 0;
         let isSubmittingExam = false;
         let selectedStudentSubmissionId = null;
+
+        function getEstimatedServerNow() {
+            return Date.now() + serverTimeOffsetMs;
+        }
 
         function encodeAccountKey(username) {
             return encodeURIComponent(String(username || '').trim().toLowerCase()).replace(/\./g, '%2E');
@@ -367,39 +372,42 @@
         }
 
         // =========================================================================
-        // CHẶN MÁY ĐĂNG NHẬP SAU — GIỮ NGUYÊN MÁY ĐANG ĐĂNG NHẬP (LOGIC TỪ ADMIN)
+        // CHẶN MÁY ĐĂNG NHẬP SAU (TRANSACTION + SERVER TIMESTAMP CHỐNG LỆCH GIỜ)
         // =========================================================================
         async function acquireStudentSessionForNewLogin(adminPrivateId, username) {
             if (!adminPrivateId || !username) return false;
             const pid = String(adminPrivateId).trim().toUpperCase();
             const stuKey = encodeStudentSessionKey(pid, username);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+            const newSessId = generateSessionId();
 
             try {
-                const snap = await sessRef.once('value');
-                const existing = snap.val();
-                const now = Date.now();
+                const result = await sessRef.transaction((existing) => {
+                    const now = getEstimatedServerNow();
+                    if (
+                        existing &&
+                        existing.sessionId &&
+                        existing.sessionId !== newSessId &&
+                        (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
+                    ) {
+                        // Máy khác đang giữ phiên hợp lệ -> hủy giao dịch, không ghi đè
+                        return;
+                    }
+                    return {
+                        sessionId: newSessId,
+                        adminPrivateId: pid,
+                        user: username,
+                        updatedAt: firebase.database.ServerValue.TIMESTAMP
+                    };
+                });
 
-                // Nếu đã có máy khác đang giữ phiên và còn cập nhật trong vòng SESSION_STALE_TIMEOUT_MS -> CHẶN máy mới
-                if (
-                    existing &&
-                    existing.sessionId &&
-                    (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
-                ) {
+                if (!result.committed || !result.snapshot.val() || result.snapshot.val().sessionId !== newSessId) {
                     return false;
                 }
 
-                const newSessId = generateSessionId();
                 currentStudentSessionId = newSessId;
                 localStorage.setItem(STUDENT_SESSION_ID_KEY, newSessId);
-
                 await sessRef.onDisconnect().remove();
-                await sessRef.set({
-                    sessionId: newSessId,
-                    adminPrivateId: pid,
-                    user: username,
-                    updatedAt: now
-                });
                 return true;
             } catch (err) {
                 console.error('Lỗi kiểm tra phiên đăng nhập Học sinh:', err);
@@ -414,34 +422,34 @@
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
 
             try {
-                const snap = await sessRef.once('value');
-                const existing = snap.val();
-                const now = Date.now();
+                const result = await sessRef.transaction((existing) => {
+                    const now = getEstimatedServerNow();
+                    if (existing && existing.sessionId === savedSessId) {
+                        return {
+                            ...existing,
+                            updatedAt: firebase.database.ServerValue.TIMESTAMP
+                        };
+                    }
+                    if (!existing || !existing.sessionId || (now - (Number(existing.updatedAt) || 0) >= SESSION_STALE_TIMEOUT_MS)) {
+                        return {
+                            sessionId: savedSessId,
+                            adminPrivateId: pid,
+                            user: username,
+                            updatedAt: firebase.database.ServerValue.TIMESTAMP
+                        };
+                    }
+                    // Máy khác đang giữ phiên hợp lệ -> abort
+                    return;
+                });
 
-                // Phiên trên RTDB thuộc chính thiết bị này
-                if (existing && existing.sessionId === savedSessId) {
-                    currentStudentSessionId = savedSessId;
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.update({ updatedAt: now });
-                    return true;
+                if (!result.committed || !result.snapshot.val() || result.snapshot.val().sessionId !== savedSessId) {
+                    return false;
                 }
 
-                // Nếu chưa có phiên trên RTDB (hoặc phiên cũ đã quá hạn) thì lấy lại cho thiết bị này
-                if (!existing || !existing.sessionId || (now - (Number(existing.updatedAt) || 0) >= SESSION_STALE_TIMEOUT_MS)) {
-                    currentStudentSessionId = savedSessId;
-                    localStorage.setItem(STUDENT_SESSION_ID_KEY, savedSessId);
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.set({
-                        sessionId: savedSessId,
-                        adminPrivateId: pid,
-                        user: username,
-                        updatedAt: now
-                    });
-                    return true;
-                }
-
-                // Máy khác đang đăng nhập hợp lệ -> không đụng vào phiên của máy đó
-                return false;
+                currentStudentSessionId = savedSessId;
+                localStorage.setItem(STUDENT_SESSION_ID_KEY, savedSessId);
+                await sessRef.onDisconnect().remove();
+                return true;
             } catch (err) {
                 console.error('Lỗi khôi phục phiên Học sinh:', err);
                 return false;
@@ -458,11 +466,12 @@
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
             try {
                 await sessRef.onDisconnect().cancel();
-                const snap = await sessRef.once('value');
-                const val = snap.val();
-                if (val && val.sessionId === sessId) {
-                    await sessRef.remove();
-                }
+                await sessRef.transaction((existing) => {
+                    if (existing && existing.sessionId === sessId) {
+                        return null;
+                    }
+                    return;
+                });
             } catch (_) {}
         }
 
@@ -470,7 +479,6 @@
             if (!currentStudentSession?.adminPrivateId || !currentStudentSession?.user || !currentStudentSessionId) return;
             const stuKey = encodeStudentSessionKey(currentStudentSession.adminPrivateId, currentStudentSession.user);
             const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
-            const now = Date.now();
 
             try {
                 const snap = await sessRef.once('value');
@@ -482,7 +490,7 @@
                 }
                 if (existing && existing.sessionId === currentStudentSessionId) {
                     await sessRef.onDisconnect().remove();
-                    await sessRef.update({ updatedAt: now });
+                    await sessRef.update({ updatedAt: firebase.database.ServerValue.TIMESTAMP });
                 }
             } catch (_) {}
         }
@@ -596,6 +604,10 @@
         function attachStudentRealtimeListeners() {
             if (realtimeListenersAttached) return;
             realtimeListenersAttached = true;
+
+            rtdb.ref('.info/serverTimeOffset').on('value', (snap) => {
+                serverTimeOffsetMs = Number(snap.val()) || 0;
+            });
 
             rtdb.ref('.info/connected').on('value', (snap) => {
                 updateStudentConnectionBadge(Boolean(snap.val()));
