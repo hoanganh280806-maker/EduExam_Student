@@ -148,9 +148,7 @@
         <!-- Main Content -->
         <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-            <!-- ========================================================= -->
-            <!-- VIEW 1: SẢNH CHỌN ĐỀ THI                                  -->
-            <!-- ========================================================= -->
+            <!-- VIEW 1: SẢNH CHỌN ĐỀ THI -->
             <section id="view-lobby" class="fade-in space-y-6">
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
@@ -168,11 +166,8 @@
                 </div>
             </section>
 
-            <!-- ========================================================= -->
-            <!-- VIEW 2: PHÒNG THI LÀM BÀI (ĐỀ GỐC BÊN TRÁI | PHIẾU TRẢ LỜI BÊN PHẢI) -->
-            <!-- ========================================================= -->
+            <!-- VIEW 2: PHÒNG THI LÀM BÀI -->
             <section id="view-exam-room" class="hidden fade-in space-y-4">
-                <!-- Thanh điều khiển phòng thi & Đồng hồ đếm ngược -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 sticky top-20 z-20">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
@@ -199,9 +194,7 @@
                     </div>
                 </div>
 
-                <!-- Khu vực làm bài chia đôi -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Cột trái: Xem đề gốc -->
                     <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                             <div class="flex items-center gap-2">
@@ -224,7 +217,6 @@
                         <div id="room-page-viewer" class="bg-slate-100 rounded-xl border border-slate-200 min-h-[480px] max-h-[75vh] overflow-auto p-3 flex justify-center items-start"></div>
                     </div>
 
-                    <!-- Cột phải: Phiếu trả lời trắc nghiệm / Đúng-Sai -->
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 lg:sticky lg:top-36">
                         <div class="pb-3 border-b border-slate-100">
                             <h3 class="font-bold text-slate-900 text-base">Phiếu Trả Lời</h3>
@@ -236,12 +228,9 @@
                 </div>
             </section>
 
-            <!-- ========================================================= -->
-            <!-- VIEW 3: KẾT QUẢ BÀI VỪA NỘP & LỊCH SỬ NHẬN XÉT TỪ ADMIN    -->
-            <!-- ========================================================= -->
+            <!-- VIEW 3: KẾT QUẢ BÀI VỪA NỘP & LỊCH SỬ NHẬN XÉT TỪ ADMIN -->
             <section id="view-history" class="hidden fade-in space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Cột trái: Danh sách bài đã làm của học sinh -->
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
                         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                             <div>
@@ -256,7 +245,6 @@
                         <div id="student-submissions-list" class="space-y-3 max-h-[640px] overflow-y-auto pr-1"></div>
                     </div>
 
-                    <!-- Cột phải: Chi tiết kết quả & Lời nhận xét của Admin -->
                     <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                         <div id="stu-detail-placeholder" class="py-20 text-center text-slate-400 space-y-2">
                             <i data-lucide="file-check-2" class="w-10 h-10 mx-auto text-slate-300"></i>
@@ -277,7 +265,6 @@
                                 </div>
                             </div>
 
-                            <!-- Khung hiển thị Nhận xét tổng quát của Admin -->
                             <div id="stu-overall-feedback-box" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
                                 <div class="flex items-center justify-between">
                                     <span class="text-xs font-bold uppercase text-indigo-900 flex items-center gap-1.5">
@@ -289,7 +276,6 @@
                                 <p id="stu-overall-comment-text" class="text-sm text-slate-800 whitespace-pre-line pt-1">Chưa có nhận xét tổng quát từ Admin.</p>
                             </div>
 
-                            <!-- Chi tiết từng câu + Nhận xét riêng từng câu của Admin -->
                             <div class="space-y-2.5">
                                 <h4 class="font-bold text-sm text-slate-800">Chi tiết từng câu & Nhận xét của Admin</h4>
                                 <div id="stu-res-questions-list" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
@@ -328,6 +314,7 @@
 
         let currentStudentSession = null;
         let currentStudentSessionId = null;
+        let currentStudentView = 'lobby';
         let studentHeartbeatTimer = null;
         let realtimeListenersAttached = false;
         let lobbyStatusTimer = null;
@@ -372,6 +359,86 @@
         }
 
         // =========================================================================
+        // CẬP NHẬT TRẠNG THÁI HỌC SINH LIÊN TỤC CHO ADMIN
+        // =========================================================================
+        function buildStudentActivityPayload(online) {
+            const totalQ = activeExam ? (activeExam.questions || []).length : 0;
+            const answeredQ = activeExam ? Object.keys(activeAnswers || {}).length : 0;
+
+            return {
+                adminPrivateId: String(currentStudentSession?.adminPrivateId || '').toUpperCase(),
+                user: currentStudentSession?.user || '',
+                fullName: currentStudentSession?.fullName || currentStudentSession?.user || 'Học sinh',
+                status: online ? 'online' : 'offline',
+                currentView: online ? currentStudentView : 'offline',
+                examId: (online && currentStudentView === 'exam-room' && activeExam) ? activeExam.id : '',
+                examTitle: (online && currentStudentView === 'exam-room' && activeExam) ? activeExam.title : '',
+                answeredCount: (online && currentStudentView === 'exam-room' && activeExam) ? answeredQ : 0,
+                totalQuestions: (online && currentStudentView === 'exam-room' && activeExam) ? totalQ : 0,
+                lastSeen: firebase.database.ServerValue.TIMESTAMP
+            };
+        }
+
+        async function writeStudentHeartbeatOnce(online = true) {
+            if (!currentStudentSession?.adminPrivateId || !currentStudentSession?.user) return;
+            const pid = String(currentStudentSession.adminPrivateId).trim().toUpperCase();
+            const u = currentStudentSession.user;
+            const stuKey = encodeStudentSessionKey(pid, u);
+            const hbRef = rtdb.ref(`studentHeartbeats/${stuKey}`);
+
+            try {
+                if (online && currentStudentSessionId) {
+                    const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
+                    const sessSnap = await sessRef.once('value');
+                    const existing = sessSnap.val();
+                    if (existing && existing.sessionId && existing.sessionId !== currentStudentSessionId) {
+                        showToast('Tài khoản này đang được sử dụng trên thiết bị khác!', 'warning');
+                        handleStudentLogout(true);
+                        return;
+                    }
+                    if (!existing || existing.sessionId === currentStudentSessionId) {
+                        await sessRef.onDisconnect().remove();
+                        await sessRef.set({
+                            sessionId: currentStudentSessionId,
+                            adminPrivateId: pid,
+                            user: u,
+                            updatedAt: firebase.database.ServerValue.TIMESTAMP
+                        });
+                    }
+
+                    await hbRef.onDisconnect().update({
+                        status: 'offline',
+                        currentView: 'offline',
+                        examId: '',
+                        examTitle: '',
+                        lastSeen: firebase.database.ServerValue.TIMESTAMP
+                    });
+                    await hbRef.set(buildStudentActivityPayload(true));
+                } else {
+                    await hbRef.onDisconnect().cancel();
+                    await hbRef.set(buildStudentActivityPayload(false));
+                }
+            } catch (_) {}
+        }
+
+        function startStudentHeartbeat() {
+            stopStudentHeartbeat();
+            writeStudentHeartbeatOnce(true);
+            studentHeartbeatTimer = setInterval(() => {
+                if (currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
+                    writeStudentHeartbeatOnce(true);
+                }
+            }, 3000);
+        }
+
+        function stopStudentHeartbeat() {
+            if (studentHeartbeatTimer) {
+                clearInterval(studentHeartbeatTimer);
+                studentHeartbeatTimer = null;
+            }
+        }
+
+        // =========================================================================
         // CHẶN MÁY ĐĂNG NHẬP SAU (TRANSACTION + SERVER TIMESTAMP CHỐNG LỆCH GIỜ)
         // =========================================================================
         async function acquireStudentSessionForNewLogin(adminPrivateId, username) {
@@ -390,7 +457,6 @@
                         existing.sessionId !== newSessId &&
                         (now - (Number(existing.updatedAt) || 0) < SESSION_STALE_TIMEOUT_MS)
                     ) {
-                        // Máy khác đang giữ phiên hợp lệ -> hủy giao dịch, không ghi đè
                         return;
                     }
                     return {
@@ -438,7 +504,6 @@
                             updatedAt: firebase.database.ServerValue.TIMESTAMP
                         };
                     }
-                    // Máy khác đang giữ phiên hợp lệ -> abort
                     return;
                 });
 
@@ -475,45 +540,8 @@
             } catch (_) {}
         }
 
-        async function touchStudentSessionOnce() {
-            if (!currentStudentSession?.adminPrivateId || !currentStudentSession?.user || !currentStudentSessionId) return;
-            const stuKey = encodeStudentSessionKey(currentStudentSession.adminPrivateId, currentStudentSession.user);
-            const sessRef = rtdb.ref(`activeSessions/students/${stuKey}`);
-
-            try {
-                const snap = await sessRef.once('value');
-                const existing = snap.val();
-                if (existing && existing.sessionId && existing.sessionId !== currentStudentSessionId) {
-                    showToast('Tài khoản này đang được sử dụng trên thiết bị khác!', 'warning');
-                    handleStudentLogout(true);
-                    return;
-                }
-                if (existing && existing.sessionId === currentStudentSessionId) {
-                    await sessRef.onDisconnect().remove();
-                    await sessRef.update({ updatedAt: firebase.database.ServerValue.TIMESTAMP });
-                }
-            } catch (_) {}
-        }
-
-        function startStudentHeartbeat() {
-            stopStudentHeartbeat();
-            touchStudentSessionOnce();
-            studentHeartbeatTimer = setInterval(() => {
-                if (currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
-                    touchStudentSessionOnce();
-                }
-            }, 3000);
-        }
-
-        function stopStudentHeartbeat() {
-            if (studentHeartbeatTimer) {
-                clearInterval(studentHeartbeatTimer);
-                studentHeartbeatTimer = null;
-            }
-        }
-
         // =========================================================================
-        // KIỂM TRA TRẠNG THÁI KHÓA & LỊCH MỞ ĐỀ (ĐỒNG BỘ VỚI ADMIN.HTML)
+        // KIỂM TRA TRẠNG THÁI KHÓA & LỊCH MỞ ĐỀ
         // =========================================================================
         function getExamAccessState(exam, nowTs = Date.now()) {
             if (!exam) return { canTake: false, reason: 'Không tồn tại', label: 'Đã khóa', tone: 'rose' };
@@ -612,7 +640,7 @@
             rtdb.ref('.info/connected').on('value', (snap) => {
                 updateStudentConnectionBadge(Boolean(snap.val()));
                 if (snap.val() && currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
-                    touchStudentSessionOnce();
+                    writeStudentHeartbeatOnce(true);
                 }
             });
 
@@ -763,7 +791,12 @@
                 activeExam = null;
                 activeAnswers = {};
                 selectedStudentSubmissionId = null;
-                await releaseStudentSessionIfOwner(currentStudentSession?.adminPrivateId, currentStudentSession?.user);
+
+                if (currentStudentSession?.adminPrivateId && currentStudentSession?.user) {
+                    await writeStudentHeartbeatOnce(false);
+                    await releaseStudentSessionIfOwner(currentStudentSession.adminPrivateId, currentStudentSession.user);
+                }
+
                 stopStudentHeartbeat();
                 localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
                 currentStudentSession = null;
@@ -814,6 +847,7 @@
 
         window.addEventListener('beforeunload', () => {
             if (currentStudentSession?.user && currentStudentSession?.adminPrivateId && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(false);
                 releaseStudentSessionIfOwner(currentStudentSession.adminPrivateId, currentStudentSession.user);
             }
         });
@@ -908,6 +942,7 @@
         }
 
         function switchStudentView(viewName) {
+            currentStudentView = viewName;
             ['lobby', 'exam-room', 'history'].forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) el.classList.toggle('hidden', v !== viewName);
@@ -925,11 +960,12 @@
                 btnLobby.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
                 refreshStudentCollections();
             }
+
+            if (currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(true);
+            }
         }
 
-        // =========================================================================
-        // DANH SÁCH ĐỀ THI CHO HỌC SINH (CÓ KIỂM TRA KHÓA & LỊCH MỞ)
-        // =========================================================================
         function renderStudentExamsLobby() {
             const grid = document.getElementById('student-exams-grid');
             const exams = cachedStudentExams;
@@ -993,9 +1029,6 @@
             }).join('');
         }
 
-        // =========================================================================
-        // VÀO PHÒNG THI & LÀM BÀI
-        // =========================================================================
         function startExamById(examId) {
             const exam = cachedStudentExams.find(e => e.id === examId);
             if (!exam) {
@@ -1135,6 +1168,9 @@
             }
             renderExamAnswerSheet();
             updateExamProgressLabel();
+            if (currentStudentSession && !currentStudentSession.disabled && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(true);
+            }
         }
 
         function updateExamProgressLabel() {
@@ -1170,9 +1206,6 @@
             );
         }
 
-        // =========================================================================
-        // CHẤM ĐIỂM & LƯU BÀI LÀM LÊN FIREBASE REALTIME DATABASE
-        // =========================================================================
         async function submitActiveExam(isAutoSubmit = false) {
             if (!activeExam || isSubmittingExam) return;
             isSubmittingExam = true;
@@ -1263,9 +1296,6 @@
             }
         }
 
-        // =========================================================================
-        // LỊCH SỬ BÀI LÀM & XEM NHẬN XÉT TỪ ADMIN
-        // =========================================================================
         function renderStudentSubmissionsHistory() {
             const container = document.getElementById('student-submissions-list');
             const subs = cachedStudentSubmissions;
