@@ -220,7 +220,7 @@
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 lg:sticky lg:top-36">
                         <div class="pb-3 border-b border-slate-100">
                             <h3 class="font-bold text-slate-900 text-base">Phiếu Trả Lời</h3>
-                            <p class="text-xs text-slate-500">Chọn đáp án cho từng câu rồi nhấn <strong>Nộp bài</strong> khi hoàn tất.</p>
+                            <p class="text-xs text-slate-500">Chọn đáp án cho từng câu / từng ý rồi nhấn <strong>Nộp bài</strong> khi hoàn tất.</p>
                         </div>
 
                         <div id="room-answer-sheet" class="space-y-2.5 max-h-[62vh] overflow-y-auto pr-1"></div>
@@ -358,12 +358,43 @@
             return 'stu_sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
         }
 
+        // Chuẩn hóa danh sách mục chấm cho đề (hỗ trợ từng ý Đúng/Sai)
+        function getGradableUnitsForExam(exam) {
+            const questions = Array.isArray(exam?.questions) ? exam.questions : [];
+            const units = [];
+            questions.forEach((q, qIdx) => {
+                const qNum = q?.number ?? (qIdx + 1);
+                if (q?.type === 'tf' && Array.isArray(q.statements) && q.statements.length > 0) {
+                    q.statements.forEach((st, sIdx) => {
+                        const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
+                        units.push({
+                            answerKey: `${qNum}_${keySuffix}`,
+                            number: qNum,
+                            statementLabel: st?.label || `Ý ${keySuffix})`,
+                            correctAnswer: st?.correctAnswer || 'Đúng'
+                        });
+                    });
+                } else {
+                    units.push({
+                        answerKey: `${qNum}`,
+                        number: qNum,
+                        statementLabel: '',
+                        correctAnswer: q?.correctAnswer || ''
+                    });
+                }
+            });
+            return units;
+        }
+
         // =========================================================================
         // CẬP NHẬT TRẠNG THÁI HỌC SINH LIÊN TỤC CHO ADMIN
         // =========================================================================
         function buildStudentActivityPayload(online) {
-            const totalQ = activeExam ? (activeExam.questions || []).length : 0;
-            const answeredQ = activeExam ? Object.keys(activeAnswers || {}).length : 0;
+            const gradableUnits = activeExam ? getGradableUnitsForExam(activeExam) : [];
+            const totalQ = gradableUnits.length;
+            const answeredQ = activeExam
+                ? gradableUnits.filter(u => Boolean(activeAnswers?.[u.answerKey])).length
+                : 0;
 
             return {
                 adminPrivateId: String(currentStudentSession?.adminPrivateId || '').toUpperCase(),
@@ -1137,19 +1168,64 @@
             const sheet = document.getElementById('room-answer-sheet');
             const questions = activeExam.questions || [];
 
-            sheet.innerHTML = questions.map(q => {
+            sheet.innerHTML = questions.map((q, qIdx) => {
+                const qNum = q?.number ?? (qIdx + 1);
+
+                // Câu Đúng / Sai có từng ý (giống cách hiển thị bên trang Admin)
+                if (q?.type === 'tf' && Array.isArray(q.statements) && q.statements.length > 0) {
+                    const allAnswered = q.statements.every((st, sIdx) => {
+                        const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
+                        return Boolean(activeAnswers[`${qNum}_${keySuffix}`]);
+                    });
+
+                    return `
+                        <div class="p-3.5 rounded-xl border ${allAnswered ? 'border-emerald-300 bg-emerald-50/25' : 'border-indigo-200 bg-indigo-50/30'} space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-xs sm:text-sm text-slate-900">Câu ${qNum} <span class="text-[11px] font-semibold text-indigo-700">(Đúng / Sai từng ý)</span></span>
+                                <span class="text-[11px] font-semibold text-slate-500">${q.statements.length} ý</span>
+                            </div>
+
+                            <div class="space-y-1.5 pl-2 border-l-2 border-indigo-300">
+                                ${q.statements.map((st, sIdx) => {
+                                    const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
+                                    const ansKey = `${qNum}_${keySuffix}`;
+                                    const lbl = st?.label || `Ý ${keySuffix})`;
+                                    const chosen = activeAnswers[ansKey] || '';
+
+                                    return `
+                                        <div class="p-2 rounded-lg bg-white border ${chosen ? 'border-emerald-300' : 'border-slate-200'} flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-slate-800">${escapeHtml(lbl)}</span>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                ${['Đúng', 'Sai'].map(ch => {
+                                                    const selected = chosen === ch;
+                                                    return `
+                                                        <button type="button" onclick="selectStudentAnswer('${escapeHtml(ansKey)}', '${ch}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                                                            ${ch}
+                                                        </button>
+                                                    `;
+                                                }).join('')}
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
                 const isMcq = q.type === 'mcq';
                 const choices = isMcq ? ['A', 'B', 'C', 'D'] : ['Đúng', 'Sai'];
-                const chosen = activeAnswers[q.number] || '';
+                const ansKey = `${qNum}`;
+                const chosen = activeAnswers[ansKey] || '';
 
                 return `
                     <div class="p-3 rounded-xl border ${chosen ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
-                        <span class="font-bold text-xs sm:text-sm text-slate-900 w-16">Câu ${q.number}</span>
+                        <span class="font-bold text-xs sm:text-sm text-slate-900 w-16">Câu ${qNum}</span>
                         <div class="flex items-center gap-1.5 flex-wrap justify-end">
                             ${choices.map(ch => {
                                 const selected = chosen === ch;
                                 return `
-                                    <button type="button" onclick="selectStudentAnswer(${q.number}, '${ch}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                                    <button type="button" onclick="selectStudentAnswer('${escapeHtml(ansKey)}', '${ch}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
                                         ${ch}
                                     </button>
                                 `;
@@ -1160,11 +1236,12 @@
             }).join('');
         }
 
-        function selectStudentAnswer(qNumber, choice) {
-            if (activeAnswers[qNumber] === choice) {
-                delete activeAnswers[qNumber];
+        function selectStudentAnswer(ansKey, choice) {
+            const key = String(ansKey);
+            if (activeAnswers[key] === choice) {
+                delete activeAnswers[key];
             } else {
-                activeAnswers[qNumber] = choice;
+                activeAnswers[key] = choice;
             }
             renderExamAnswerSheet();
             updateExamProgressLabel();
@@ -1175,20 +1252,22 @@
 
         function updateExamProgressLabel() {
             if (!activeExam) return;
-            const total = (activeExam.questions || []).length;
-            const answered = Object.keys(activeAnswers).length;
-            document.getElementById('room-progress-text').textContent = `Đã trả lời: ${answered} / ${total} câu`;
+            const units = getGradableUnitsForExam(activeExam);
+            const total = units.length;
+            const answered = units.filter(u => Boolean(activeAnswers[u.answerKey])).length;
+            document.getElementById('room-progress-text').textContent = `Đã trả lời: ${answered} / ${total} mục`;
         }
 
         function confirmSubmitExam() {
             if (!activeExam) return;
-            const total = (activeExam.questions || []).length;
-            const answered = Object.keys(activeAnswers).length;
+            const units = getGradableUnitsForExam(activeExam);
+            const total = units.length;
+            const answered = units.filter(u => Boolean(activeAnswers[u.answerKey])).length;
             const unanswered = total - answered;
 
             const msg = unanswered > 0
-                ? `Bạn còn <strong>${unanswered}</strong> câu chưa trả lời. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`
-                : `Bạn đã trả lời đủ <strong>${total}/${total}</strong> câu. Xác nhận nộp bài?`;
+                ? `Bạn còn <strong>${unanswered}</strong> mục chưa trả lời. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`
+                : `Bạn đã trả lời đủ <strong>${total}/${total}</strong> mục. Xác nhận nộp bài?`;
 
             showCustomConfirm('Xác nhận nộp bài', msg, () => submitActiveExam(false));
         }
@@ -1215,8 +1294,8 @@
                 timerInterval = null;
             }
 
-            const questions = activeExam.questions || [];
-            const totalQ = questions.length || 1;
+            const units = getGradableUnitsForExam(activeExam);
+            const totalQ = units.length || 1;
             const pointsPerQ = 10 / totalQ;
 
             let correctCount = 0;
@@ -1224,9 +1303,9 @@
             let unansweredCount = 0;
             let totalScore = 0;
 
-            const details = questions.map(q => {
-                const stuAns = activeAnswers[q.number] || '';
-                const corAns = q.correctAnswer || '';
+            const details = units.map(u => {
+                const stuAns = activeAnswers[u.answerKey] || '';
+                const corAns = u.correctAnswer || '';
                 let status = 'unanswered';
                 let earned = 0;
 
@@ -1244,7 +1323,8 @@
                 }
 
                 return {
-                    number: q.number,
+                    number: u.number,
+                    statementLabel: u.statementLabel || '',
                     studentAnswer: stuAns,
                     correctAnswer: corAns,
                     status: status,
@@ -1268,7 +1348,7 @@
                 submittedAtTs: Date.now(),
                 timeTakenSeconds: timeTakenSeconds,
                 autoSubmitted: Boolean(isAutoSubmit),
-                totalQuestions: questions.length,
+                totalQuestions: units.length,
                 correctCount: correctCount,
                 wrongCount: wrongCount,
                 unansweredCount: unansweredCount,
@@ -1375,11 +1455,15 @@
                     boxClass = 'border-slate-300 bg-slate-50';
                 }
 
+                const qLabel = item.statementLabel
+                    ? `Câu ${item.number} (${item.statementLabel})`
+                    : `Câu ${item.number}`;
+
                 return `
                     <div class="p-3 rounded-xl border ${boxClass} space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-slate-900">Câu ${item.number}:</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-bold text-slate-900">${escapeHtml(qLabel)}:</span>
                                 <span>Bạn chọn: <strong>${escapeHtml(item.studentAnswer || '(Bỏ trống)')}</strong></span>
                                 <span class="text-slate-400">|</span>
                                 <span>Đáp án đúng: <strong class="text-emerald-700">${escapeHtml(item.correctAnswer)}</strong></span>
