@@ -236,7 +236,7 @@
                             </div>
                             <div>
                                 <h2 class="text-xl font-bold text-slate-900">Video Dạy Học</h2>
-                                <p class="text-xs text-slate-500 mt-0.5">Xem bài giảng & chữa đề được đồng bộ realtime từ Admin / Admin Server.</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Xem bài giảng & chữa đề được đồng bộ realtime từ nguồn quản lý tương ứng.</p>
                             </div>
                         </div>
                         <button onclick="refreshStudentCollections()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto">
@@ -355,7 +355,6 @@
 
             <!-- VIEW 3: KẾT QUẢ BÀI VỪA NỘP & LỊCH SỬ NHẬN XÉT TỪ ADMIN -->
             <section id="view-history" class="hidden fade-in space-y-6">
-                <!-- Chỉ hiện duy nhất điểm số trên thang 10 cho chế độ không đăng nhập -->
                 <div id="guest-score-only-panel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-8 max-w-md mx-auto text-center space-y-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Điểm số bài làm (Thang 10)</div>
                     <div id="guest-only-score-display" class="text-5xl font-extrabold text-emerald-600">0.00 / 10</div>
@@ -424,9 +423,6 @@
     </div>
 
     <script>
-        // =========================================================================
-        // CẤU HÌNH FIREBASE REALTIME DATABASE
-        // =========================================================================
         const firebaseConfig = {
             apiKey: "AIzaSyDq0UKWmWIvTU7VWXRAo9P9fWAjehSjUrY",
             authDomain: "eduexam-3d389.firebaseapp.com",
@@ -449,8 +445,8 @@
 
         let currentStudentSession = null;
         let currentStudentSessionId = null;
-        let isGuestSkipSession = false; // Chỉ sống trong bộ nhớ tạm (RAM) của phiên hiện tại
-        let transientGuestScore10 = null; // Chỉ sống trong RAM của phiên khách, mất khi reload/đóng/thoát
+        let isGuestSkipSession = false;
+        let transientGuestScore10 = null;
         let currentStudentView = 'lobby';
         let studentHeartbeatTimer = null;
         let realtimeListenersAttached = false;
@@ -477,7 +473,7 @@
         let selectedStudentSubmissionId = null;
 
         // =========================================================================
-        // VIDEO DẠY HỌC (ĐỒNG BỘ TỪ ADMIN & ADMINSERVER)
+        // VIDEO DẠY HỌC (ĐÚNG PHẠM VI: KHÁCH CHỈ NHẬN VIDEO ADMINSERVER; HS ĐĂNG NHẬP CHỈ NHẬN VIDEO CỦA ĐÚNG ADMIN QUẢN LÝ)
         // =========================================================================
         function extractYouTubeEmbedUrl(url) {
             const raw = String(url || '').trim();
@@ -512,13 +508,29 @@
             return parts.join(' • ');
         }
 
-        function renderStudentVideosSection() {
-            const allVideos = Object.values(videosMap || {})
-                .filter(Boolean)
+        function getScopedVideosForCurrentStudent() {
+            const allVideos = Object.values(videosMap || {}).filter(Boolean);
+            const isGuest = Boolean(isGuestSkipSession || currentStudentSession?.isGuest);
+
+            if (isGuest) {
+                return allVideos
+                    .filter(vid => Boolean(vid?.createdByServer) && !vid?.adminPrivateId)
+                    .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
+            }
+
+            const myPid = String(currentStudentSession?.adminPrivateId || '').trim().toUpperCase();
+            if (!myPid) return [];
+
+            return allVideos
+                .filter(vid => String(vid?.adminPrivateId || '').trim().toUpperCase() === myPid)
                 .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
+        }
+
+        function renderStudentVideosSection() {
+            const scopedVideos = getScopedVideosForCurrentStudent();
 
             const badgeEl = document.getElementById('badge-stu-videos');
-            if (badgeEl) badgeEl.textContent = allVideos.length;
+            if (badgeEl) badgeEl.textContent = scopedVideos.length;
 
             const grid = document.getElementById('student-videos-grid');
             if (!grid) return;
@@ -529,7 +541,7 @@
             const fMode = document.getElementById('vid-filter-mode')?.value || '';
             const fDiff = document.getElementById('vid-filter-difficulty')?.value || '';
 
-            const filtered = allVideos.filter(vid => {
+            const filtered = scopedVideos.filter(vid => {
                 if (kw) {
                     const hay = `${vid.title || ''} ${vid.description || ''} ${vid.subject || ''} ${vid.grade || ''}`.toLowerCase();
                     if (!hay.includes(kw)) return false;
@@ -545,7 +557,7 @@
                 grid.innerHTML = `
                     <div class="col-span-full py-16 text-center text-slate-400 space-y-2 border-2 border-dashed border-slate-200 rounded-2xl">
                         <p class="text-sm font-semibold text-slate-600">Chưa có video dạy học nào khớp bộ lọc</p>
-                        <p class="text-xs">Hãy kiểm tra lại bộ lọc hoặc đợi Admin / Admin Server xuất bản video mới.</p>
+                        <p class="text-xs">Hãy kiểm tra lại bộ lọc hoặc đợi nguồn quản lý của bạn xuất bản video mới.</p>
                     </div>
                 `;
                 return;
@@ -632,7 +644,6 @@
             return String(val ?? '').trim() !== '';
         }
 
-        // Chuẩn hóa danh sách mục chấm cho đề (hỗ trợ từng ý Đúng/Sai và trả lời ngắn)
         function getGradableUnitsForExam(exam) {
             const questions = Array.isArray(exam?.questions) ? exam.questions : [];
             const units = [];
@@ -662,9 +673,6 @@
             return units;
         }
 
-        // =========================================================================
-        // CẬP NHẬT TRẠNG THÁI HỌC SINH LIÊN TỤC CHO ADMIN
-        // =========================================================================
         function buildStudentActivityPayload(online) {
             const gradableUnits = activeExam ? getGradableUnitsForExam(activeExam) : [];
             const totalQ = gradableUnits.length;
@@ -747,9 +755,6 @@
             }
         }
 
-        // =========================================================================
-        // CHẶN MÁY ĐĂNG NHẬP SAU (TRANSACTION + SERVER TIMESTAMP CHỐNG LỆCH GIỜ)
-        // =========================================================================
         async function acquireStudentSessionForNewLogin(adminPrivateId, username) {
             if (!adminPrivateId || !username) return false;
             const pid = String(adminPrivateId).trim().toUpperCase();
@@ -849,9 +854,6 @@
             } catch (_) {}
         }
 
-        // =========================================================================
-        // KIỂM TRA TRẠNG THÁI KHÓA & LỊCH MỞ ĐỀ
-        // =========================================================================
         function getExamAccessState(exam, nowTs = Date.now()) {
             if (!exam) return { canTake: false, reason: 'Không tồn tại', label: 'Đã khóa', tone: 'rose' };
 
@@ -1024,6 +1026,7 @@
             };
             localStorage.setItem(STUDENT_AUTH_SESSION_KEY, JSON.stringify(currentStudentSession));
             applyStudentSessionUI(currentStudentSession);
+            renderStudentVideosSection();
         }
 
         function applyStudentAuthState(isLoggedIn) {
@@ -1091,32 +1094,30 @@
             const allStudents = Object.values(studentsMap || {}).filter(s => s && s.user);
             const matched = allStudents.find(
                 acc => String(acc.adminPrivateId || '').toUpperCase() === pid &&
-                     String(acc.user).toLowerCase() === u.toLowerCase() &&
+                     String(acc.user || '').toLowerCase() === u.toLowerCase() &&
                      acc.pass === p
             );
 
             if (!matched) {
-                errEl.textContent = 'Sai ID Private, tài khoản hoặc mật khẩu học sinh (hoặc tài khoản chưa được Admin cấp)!';
+                errEl.textContent = 'Sai ID Private, tài khoản hoặc mật khẩu học sinh!';
                 errEl.classList.remove('hidden');
                 return;
             }
 
             if (matched.disabled) {
-                errEl.textContent = 'Tài khoản học sinh này đang bị tạm khóa bởi Admin!';
+                errEl.textContent = 'Tài khoản học sinh này đã bị Admin vô hiệu hóa!';
                 errEl.classList.remove('hidden');
                 return;
             }
 
             submitBtn.disabled = true;
             submitBtn.textContent = 'Đang kiểm tra trạng thái đăng nhập...';
-
             const allowed = await acquireStudentSessionForNewLogin(pid, matched.user);
-
             submitBtn.disabled = false;
             submitBtn.textContent = '1. Đăng nhập để vào hệ thống';
 
             if (!allowed) {
-                errEl.textContent = 'Tài khoản này đang được đăng nhập trên thiết bị khác! Không thể đăng nhập thêm máy mới.';
+                errEl.textContent = 'Tài khoản này đang được đăng nhập trên thiết bị khác!';
                 errEl.classList.remove('hidden');
                 return;
             }
@@ -1136,45 +1137,25 @@
             applyStudentAuthState(true);
             startStudentHeartbeat();
             refreshStudentCollections();
-            showToast(`Chào mừng ${sessionData.fullName} vào phòng thi!`, 'success');
+            renderStudentVideosSection();
+            showToast(`Chào mừng ${sessionData.fullName}!`, 'success');
         }
 
-        async function handleStudentLogout(skipConfirm = false) {
-            const doLogout = async () => {
-                const wasGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
-                clearTransientGuestMemory();
-
-                if (!wasGuest && currentStudentSession?.adminPrivateId && currentStudentSession?.user) {
-                    await writeStudentHeartbeatOnce(false);
-                    await releaseStudentSessionIfOwner(currentStudentSession.adminPrivateId, currentStudentSession.user);
-                }
-
-                stopStudentHeartbeat();
-                localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
-                currentStudentSession = null;
-                selectedStudentSubmissionId = null;
-                document.getElementById('student-password-input').value = '';
-                applyStudentAuthState(false);
-            };
-
-            if (skipConfirm) {
-                await doLogout();
-                return;
+        async function handleStudentLogout(skipCloudWrite = false) {
+            const activeSess = currentStudentSession;
+            if (!isGuestSkipSession && !activeSess?.isGuest && activeSess?.user && activeSess?.adminPrivateId) {
+                if (!skipCloudWrite) await writeStudentHeartbeatOnce(false);
+                await releaseStudentSessionIfOwner(activeSess.adminPrivateId, activeSess.user);
             }
-
-            const isGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
-            showCustomConfirm(
-                isGuest ? 'Thoát chế độ không đăng nhập' : 'Đăng xuất tài khoản học sinh',
-                isGuest
-                    ? 'Toàn bộ dữ liệu tạm của phiên khách sẽ bị xóa. Bạn có chắc muốn thoát ra màn hình lựa chọn?'
-                    : 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản học sinh hiện tại?',
-                doLogout
-            );
+            stopStudentHeartbeat();
+            localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
+            clearTransientGuestMemory();
+            currentStudentSession = null;
+            document.getElementById('student-password-input').value = '';
+            applyStudentAuthState(false);
         }
 
         async function checkStudentAuthOnLoad() {
-            // Phiên không đăng nhập không lưu vào localStorage -> luôn về màn hình lựa chọn ban đầu khi reload/mở lại
-            clearTransientGuestMemory();
             try {
                 const raw = localStorage.getItem(STUDENT_AUTH_SESSION_KEY);
                 const savedSessId = localStorage.getItem(STUDENT_SESSION_ID_KEY);
@@ -1187,14 +1168,6 @@
                             applyStudentAuthState(true);
                             startStudentHeartbeat();
                             return true;
-                        } else {
-                            localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
-                            localStorage.removeItem(STUDENT_SESSION_ID_KEY);
-                            const errEl = document.getElementById('student-login-error');
-                            if (errEl) {
-                                errEl.textContent = 'Tài khoản này đang được sử dụng trên thiết bị khác.';
-                                errEl.classList.remove('hidden');
-                            }
                         }
                     }
                 }
@@ -1204,80 +1177,484 @@
         }
 
         window.addEventListener('beforeunload', () => {
-            clearTransientGuestMemory();
-            if (!isGuestSkipSession && currentStudentSession && !currentStudentSession.isGuest && currentStudentSession.user && currentStudentSession.adminPrivateId && currentStudentSessionId) {
+            if (isGuestSkipSession || currentStudentSession?.isGuest) {
+                clearTransientGuestMemory();
+                return;
+            }
+            if (currentStudentSession?.user && currentStudentSession?.adminPrivateId && currentStudentSessionId) {
                 writeStudentHeartbeatOnce(false);
                 releaseStudentSessionIfOwner(currentStudentSession.adminPrivateId, currentStudentSession.user);
             }
         });
 
         function refreshStudentCollections() {
-            const isGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
+            const isGuest = Boolean(isGuestSkipSession || currentStudentSession?.isGuest);
+            const myPid = String(currentStudentSession?.adminPrivateId || '').toUpperCase();
 
             if (isGuest) {
-                const guestList = Object.values(guestExamsMap || {})
+                cachedStudentExams = Object.values(guestExamsMap || {})
                     .filter(Boolean)
                     .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
-
-                cachedStudentExams = guestList;
                 cachedStudentSubmissions = [];
-                document.getElementById('badge-stu-history').textContent = transientGuestScore10 !== null ? '1' : '0';
-                renderStudentExamsLobby();
-                renderStudentVideosSection();
-                renderGuestScorePanel();
+            } else {
+                const allExams = Object.values(examsMap || {}).filter(Boolean);
+                cachedStudentExams = (myPid ? allExams.filter(ex => String(ex.adminPrivateId || '').toUpperCase() === myPid) : [])
+                    .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
+
+                const myUser = String(currentStudentSession?.user || '').toLowerCase();
+                cachedStudentSubmissions = Object.values(submissionsMap || {})
+                    .filter(s => s &&
+                        String(s.adminPrivateId || '').toUpperCase() === myPid &&
+                        String(s.studentUser || '').toLowerCase() === myUser
+                    )
+                    .sort((a, b) => (b.submittedAtTs || 0) - (a.submittedAtTs || 0));
+            }
+
+            const histBadge = document.getElementById('badge-stu-history');
+            if (histBadge) {
+                histBadge.textContent = isGuest ? (transientGuestScore10 !== null ? 1 : 0) : cachedStudentSubmissions.length;
+            }
+
+            renderStudentExamsLobby();
+            renderStudentVideosSection();
+            renderStudentHistory();
+        }
+
+        function switchStudentView(view) {
+            currentStudentView = view;
+            if (!isGuestSkipSession && !currentStudentSession?.isGuest && currentStudentSession?.user && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(true);
+            }
+
+            ['lobby', 'videos', 'exam-room', 'history'].forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.toggle('hidden', v !== view);
+            });
+
+            const btnLobby = document.getElementById('btn-view-lobby');
+            const btnVideos = document.getElementById('btn-view-videos');
+            const btnHistory = document.getElementById('btn-view-history');
+
+            if (btnLobby) {
+                btnLobby.className = view === 'lobby'
+                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
+                    : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
+            }
+            if (btnVideos) {
+                btnVideos.className = view === 'videos'
+                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
+                    : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
+            }
+            if (btnHistory) {
+                btnHistory.className = view === 'history'
+                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
+                    : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
+            }
+
+            if (view === 'videos') renderStudentVideosSection();
+            if (view === 'history') renderStudentHistory();
+        }
+
+        function renderStudentExamsLobby() {
+            const grid = document.getElementById('student-exams-grid');
+            if (!grid) return;
+
+            const kw = (document.getElementById('stu-filter-keyword')?.value || '').trim().toLowerCase();
+            const fLevel = document.getElementById('stu-filter-level')?.value || '';
+            const fSubject = document.getElementById('stu-filter-subject')?.value || '';
+            const fMode = document.getElementById('stu-filter-mode')?.value || '';
+            const fDiff = document.getElementById('stu-filter-difficulty')?.value || '';
+
+            const list = cachedStudentExams.filter(ex => {
+                if (kw && !String(ex.title || '').toLowerCase().includes(kw)) return false;
+                if (fLevel && (ex.level || '') !== fLevel) return false;
+                if (fSubject && (ex.subject || '') !== fSubject) return false;
+                if (fMode && (ex.mode || ex.examMode || '') !== fMode) return false;
+                if (fDiff && (ex.difficulty || '') !== fDiff) return false;
+                return true;
+            });
+
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-14 text-center text-slate-400 text-xs border-2 border-dashed border-slate-200 rounded-2xl">Chưa có đề thi nào khả dụng.</div>`;
                 return;
             }
 
-            const myPid = String(currentStudentSession?.adminPrivateId || '').toUpperCase();
-            const myUser = String(currentStudentSession?.user || '').toLowerCase();
+            const now = Date.now();
+            const toneMap = {
+                emerald: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                rose: 'bg-rose-100 text-rose-800 border-rose-200',
+                amber: 'bg-amber-100 text-amber-800 border-amber-200',
+                slate: 'bg-slate-200 text-slate-700 border-slate-300'
+            };
 
-            const allExams = Object.values(examsMap || {}).filter(Boolean);
-            const allSubs = Object.values(submissionsMap || {}).filter(Boolean);
+            grid.innerHTML = list.map(ex => {
+                const st = getExamAccessState(ex, now);
+                const firstImg = Array.isArray(ex.pages) && ex.pages[0]?.dataUrl ? ex.pages[0].dataUrl : '';
+                return `
+                    <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
+                        <div>
+                            <div class="h-40 bg-slate-100 relative overflow-hidden flex items-center justify-center border-b border-slate-100">
+                                ${firstImg
+                                    ? `<img src="${firstImg}" alt="${escapeHtml(ex.title)}" class="max-h-full max-w-full object-contain">`
+                                    : `<span class="text-xs text-slate-400">Không có ảnh trang đề</span>`}
+                                <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${toneMap[st.tone] || toneMap.slate}">${escapeHtml(st.label)}</span>
+                                <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-semibold">${ex.pages?.length || 0} trang</span>
+                            </div>
+                            <div class="p-4">
+                                <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${escapeHtml(ex.title)}</h3>
+                                <p class="text-xs text-slate-500 mt-1">${ex.questions?.length || 0} câu • ${ex.durationMinutes || 45} phút</p>
+                            </div>
+                        </div>
+                        <div class="px-4 pb-4">
+                            ${st.canTake
+                                ? `<button type="button" onclick="startExamSession('${escapeHtml(ex.id)}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Bắt đầu làm bài</button>`
+                                : `<button type="button" disabled title="${escapeHtml(st.reason)}" class="w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed">${escapeHtml(st.label)}</button>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
 
-            const filteredExams = myPid
-                ? allExams.filter(ex => String(ex.adminPrivateId || '').toUpperCase() === myPid)
-                : [];
+        function startExamSession(examId) {
+            const ex = cachedStudentExams.find(e => e.id === examId);
+            if (!ex) return;
+            const st = getExamAccessState(ex, Date.now());
+            if (!st.canTake) {
+                showToast(st.reason || 'Đề thi hiện không mở.', 'warning');
+                return;
+            }
 
-            const filteredSubs = (myPid && myUser)
-                ? allSubs.filter(sub =>
-                    String(sub.adminPrivateId || '').toUpperCase() === myPid &&
-                    String(sub.studentUser || '').toLowerCase() === myUser
-                )
-                : [];
+            activeExam = ex;
+            activeAnswers = {};
+            activePageIdx = 0;
+            activeZoom = 1.0;
+            remainingSeconds = Math.max(60, (parseInt(ex.durationMinutes, 10) || 45) * 60);
+            examStartedAtTs = Date.now();
+            isSubmittingExam = false;
 
-            filteredExams.sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
-            filteredSubs.sort((a, b) => (b.submittedAtTs || 0) - (a.submittedAtTs || 0));
+            document.getElementById('room-exam-title').textContent = ex.title;
+            renderExamPageViewer();
+            renderExamAnswerSheet();
+            switchStudentView('exam-room');
+            startExamTimer();
+        }
 
-            cachedStudentExams = filteredExams;
-            cachedStudentSubmissions = filteredSubs;
-
-            document.getElementById('badge-stu-history').textContent = filteredSubs.length;
-            renderStudentExamsLobby();
-            renderStudentVideosSection();
-            renderStudentSubmissionsHistory();
-
-            if (selectedStudentSubmissionId) {
-                const exists = cachedStudentSubmissions.some(s => s.id === selectedStudentSubmissionId);
-                if (exists) {
-                    openStudentSubmissionDetail(selectedStudentSubmissionId);
-                } else {
-                    selectedStudentSubmissionId = null;
-                    document.getElementById('stu-detail-panel').classList.add('hidden');
-                    document.getElementById('stu-detail-placeholder').classList.remove('hidden');
+        function startExamTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                updateTimerDisplay();
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    submitExamNow(true);
                 }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const el = document.getElementById('room-timer-display');
+            if (!el) return;
+            const sec = Math.max(0, remainingSeconds);
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function changeExamPage(delta) {
+            if (!activeExam?.pages?.length) return;
+            const next = activePageIdx + delta;
+            if (next >= 0 && next < activeExam.pages.length) {
+                activePageIdx = next;
+                renderExamPageViewer();
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            attachStudentRealtimeListeners();
-            checkStudentAuthOnLoad();
-            lobbyStatusTimer = setInterval(() => {
-                if (cachedStudentExams.length > 0 && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
-                    renderStudentExamsLobby();
+        function adjustExamZoom(delta) {
+            activeZoom = Math.min(2.0, Math.max(0.6, Number((activeZoom + delta).toFixed(2))));
+            const lbl = document.getElementById('room-zoom-label');
+            if (lbl) lbl.textContent = `${Math.round(activeZoom * 100)}%`;
+            renderExamPageViewer();
+        }
+
+        function renderExamPageViewer() {
+            const pages = activeExam?.pages || [];
+            const ind = document.getElementById('room-page-indicator');
+            const viewer = document.getElementById('room-page-viewer');
+            if (!pages.length) {
+                if (ind) ind.textContent = '0 / 0';
+                if (viewer) viewer.innerHTML = `<p class="text-xs text-slate-400">Không có trang đề.</p>`;
+                return;
+            }
+            if (ind) ind.textContent = `Trang ${activePageIdx + 1} / ${pages.length}`;
+            const cur = pages[activePageIdx];
+            if (viewer) {
+                viewer.innerHTML = `<img src="${cur.dataUrl}" style="width:${Math.round(activeZoom * 100)}%" class="h-auto rounded-lg shadow-xs bg-white">`;
+            }
+        }
+
+        function renderExamAnswerSheet() {
+            const sheet = document.getElementById('room-answer-sheet');
+            if (!sheet || !activeExam) return;
+            const questions = Array.isArray(activeExam.questions) ? activeExam.questions : [];
+            const units = getGradableUnitsForExam(activeExam);
+            const answered = units.filter(u => hasAnsweredValue(activeAnswers[u.answerKey])).length;
+            const prog = document.getElementById('room-progress-text');
+            if (prog) prog.textContent = `Đã trả lời: ${answered} / ${units.length} mục`;
+
+            sheet.innerHTML = questions.map((q, qIdx) => {
+                const qNum = q?.number ?? (qIdx + 1);
+                if (q?.type === 'tf' && Array.isArray(q.statements)) {
+                    return `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                            <div class="text-xs font-bold text-slate-900">Câu ${qNum} (Đúng / Sai)</div>
+                            ${q.statements.map((st, sIdx) => {
+                                const k = st?.key || String.fromCharCode(97 + sIdx);
+                                const ansKey = `${qNum}_${k}`;
+                                const curVal = activeAnswers[ansKey] || '';
+                                return `
+                                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
+                                        <span class="font-semibold">${escapeHtml(st?.label || `Ý ${k})`)}</span>
+                                        <div class="flex gap-1.5">
+                                            ${['Đúng', 'Sai'].map(ch => `
+                                                <button type="button" onclick="selectStudentAnswer('${ansKey}', '${ch}')" class="px-2.5 py-0.5 rounded text-xs font-bold ${curVal === ch ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">${ch}</button>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
                 }
-            }, 30000);
-        });
+                if (q?.type === 'short') {
+                    const ansKey = `${qNum}`;
+                    const curVal = activeAnswers[ansKey] || '';
+                    return `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-900">Câu ${qNum}</span>
+                            <input type="text" value="${escapeHtml(curVal)}" oninput="selectStudentAnswer('${ansKey}', this.value)" placeholder="Nhập đáp án..." class="w-36 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold">
+                        </div>
+                    `;
+                }
+                const ansKey = `${qNum}`;
+                const curVal = activeAnswers[ansKey] || '';
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-900">Câu ${qNum}</span>
+                        <div class="flex gap-1.5">
+                            ${['A', 'B', 'C', 'D'].map(opt => `
+                                <button type="button" onclick="selectStudentAnswer('${ansKey}', '${opt}')" class="w-8 h-8 rounded-lg text-xs font-bold ${curVal === opt ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${opt}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectStudentAnswer(key, val) {
+            activeAnswers[key] = val;
+            renderExamAnswerSheet();
+            if (!isGuestSkipSession && !currentStudentSession?.isGuest && currentStudentSession?.user && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(true);
+            }
+        }
+
+        function confirmSubmitExam() {
+            showCustomConfirm('Xác nhận nộp bài', 'Bạn có chắc chắn muốn nộp bài thi này không?', () => submitExamNow(false));
+        }
+
+        function exitExamRoomWithoutSubmit() {
+            if (timerInterval) clearInterval(timerInterval);
+            activeExam = null;
+            activeAnswers = {};
+            switchStudentView('lobby');
+        }
+
+        async function submitExamNow(autoSubmit = false) {
+            if (!activeExam || isSubmittingExam) return;
+            isSubmittingExam = true;
+            if (timerInterval) clearInterval(timerInterval);
+
+            const units = getGradableUnitsForExam(activeExam);
+            const totalUnits = Math.max(1, units.length);
+            const pointPerUnit = 10 / totalUnits;
+
+            let correctCount = 0;
+            let wrongCount = 0;
+            let unansweredCount = 0;
+            let score10 = 0;
+            const details = [];
+
+            units.forEach(u => {
+                const rawStu = activeAnswers[u.answerKey];
+                const hasAns = hasAnsweredValue(rawStu);
+                const stuNorm = String(rawStu || '').trim().toLowerCase();
+                const corrNorm = String(u.correctAnswer || '').trim().toLowerCase();
+
+                let status = 'unanswered';
+                let earned = 0;
+                if (!hasAns) {
+                    unansweredCount++;
+                } else if (stuNorm === corrNorm) {
+                    status = 'correct';
+                    earned = pointPerUnit;
+                    correctCount++;
+                    score10 += pointPerUnit;
+                } else {
+                    status = 'wrong';
+                    wrongCount++;
+                }
+
+                details.push({
+                    number: u.number,
+                    statementLabel: u.statementLabel,
+                    studentAnswer: rawStu || '',
+                    correctAnswer: u.correctAnswer,
+                    status,
+                    earned
+                });
+            });
+
+            score10 = Math.min(10, Number(score10.toFixed(2)));
+            const timeTakenSeconds = Math.max(1, Math.round((Date.now() - examStartedAtTs) / 1000));
+
+            if (isGuestSkipSession || currentStudentSession?.isGuest) {
+                transientGuestScore10 = score10;
+                activeExam = null;
+                activeAnswers = {};
+                isSubmittingExam = false;
+                refreshStudentCollections();
+                switchStudentView('history');
+                if (autoSubmit) showToast('Hết giờ làm bài! Hệ thống đã nộp bài tự động.', 'info');
+                return;
+            }
+
+            const subId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const subObj = {
+                id: subId,
+                examId: activeExam.id,
+                examTitle: activeExam.title,
+                adminPrivateId: String(currentStudentSession.adminPrivateId || '').toUpperCase(),
+                studentUser: currentStudentSession.user,
+                studentName: currentStudentSession.fullName || currentStudentSession.user,
+                score10,
+                correctCount,
+                wrongCount,
+                unansweredCount,
+                totalQuestions: totalUnits,
+                timeTakenSeconds,
+                submittedAtTs: Date.now(),
+                submittedAt: new Date().toLocaleString('vi-VN'),
+                details,
+                overallComment: '',
+                hasAdminFeedback: false
+            };
+
+            try {
+                await rtdb.ref(`submissions/${subId}`).set(subObj);
+                selectedStudentSubmissionId = subId;
+                activeExam = null;
+                activeAnswers = {};
+                isSubmittingExam = false;
+                switchStudentView('history');
+                showToast(`Nộp bài thành công! Điểm của bạn: ${score10.toFixed(2)} / 10`, 'success');
+            } catch (err) {
+                console.error(err);
+                isSubmittingExam = false;
+                showToast('Lỗi khi nộp bài lên Firebase!', 'error');
+            }
+        }
+
+        function renderStudentHistory() {
+            const isGuest = Boolean(isGuestSkipSession || currentStudentSession?.isGuest);
+            const guestPanel = document.getElementById('guest-score-only-panel');
+            const loggedGrid = document.getElementById('logged-in-history-grid');
+
+            if (isGuest) {
+                guestPanel?.classList.remove('hidden');
+                loggedGrid?.classList.add('hidden');
+                const scoreEl = document.getElementById('guest-only-score-display');
+                if (scoreEl) {
+                    scoreEl.textContent = transientGuestScore10 !== null
+                        ? `${Number(transientGuestScore10).toFixed(2)} / 10`
+                        : 'Chưa có bài nộp';
+                }
+                return;
+            }
+
+            guestPanel?.classList.add('hidden');
+            loggedGrid?.classList.remove('hidden');
+
+            const listEl = document.getElementById('student-submissions-list');
+            if (!listEl) return;
+
+            if (!cachedStudentSubmissions.length) {
+                listEl.innerHTML = `<div class="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Bạn chưa nộp bài thi nào.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = cachedStudentSubmissions.map(sub => {
+                const active = sub.id === selectedStudentSubmissionId;
+                return `
+                    <div onclick="openStudentSubmissionDetail('${sub.id}')" class="p-3.5 rounded-xl border cursor-pointer transition ${active ? 'border-emerald-500 bg-emerald-50/40' : 'border-slate-200 hover:border-emerald-300 bg-white'}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(sub.examTitle)}</div>
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold shrink-0">${Number(sub.score10 || 0).toFixed(2)} đ</span>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                            <span>${escapeHtml(sub.submittedAt || '')}</span>
+                            ${sub.hasAdminFeedback
+                                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">Có nhận xét</span>`
+                                : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Chờ nhận xét</span>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (selectedStudentSubmissionId && cachedStudentSubmissions.some(s => s.id === selectedStudentSubmissionId)) {
+                openStudentSubmissionDetail(selectedStudentSubmissionId);
+            }
+        }
+
+        function openStudentSubmissionDetail(subId) {
+            const sub = cachedStudentSubmissions.find(s => s.id === subId);
+            if (!sub) return;
+            selectedStudentSubmissionId = subId;
+
+            document.getElementById('stu-detail-placeholder')?.classList.add('hidden');
+            document.getElementById('stu-detail-panel')?.classList.remove('hidden');
+
+            document.getElementById('stu-res-exam-title').textContent = sub.examTitle || '';
+            document.getElementById('stu-res-meta').textContent = `Nộp lúc: ${sub.submittedAt || '--'} • Thời gian làm: ${sub.timeTakenSeconds || 0}s`;
+            document.getElementById('stu-res-score').textContent = `${Number(sub.score10 || 0).toFixed(2)} / 10`;
+            document.getElementById('stu-reviewed-at').textContent = sub.reviewedAt ? `Cập nhật: ${sub.reviewedAt}` : '';
+            document.getElementById('stu-overall-comment-text').textContent = sub.overallComment || 'Chưa có nhận xét tổng quát từ Admin.';
+
+            const qList = document.getElementById('stu-res-questions-list');
+            const details = Array.isArray(sub.details) ? sub.details : [];
+            if (qList) {
+                qList.innerHTML = details.map(item => {
+                    const qLabel = item.statementLabel ? `Câu ${item.number} (${item.statementLabel})` : `Câu ${item.number}`;
+                    let badge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold">Chưa làm</span>`;
+                    if (item.status === 'correct') badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold">Đúng</span>`;
+                    else if (item.status === 'wrong') badge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Sai</span>`;
+
+                    return `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="font-bold text-slate-900">${escapeHtml(qLabel)}</span>
+                                ${badge}
+                            </div>
+                            <div class="text-slate-700">
+                                Bạn chọn/nhập: <strong class="text-indigo-700">${escapeHtml(item.studentAnswer || '(Bỏ trống)')}</strong>
+                                • Đáp án đúng: <strong class="text-emerald-700">${escapeHtml(item.correctAnswer)}</strong>
+                            </div>
+                            ${item.adminComment ? `<div class="text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5"><strong>Nhận xét Admin:</strong> ${escapeHtml(item.adminComment)}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -1305,7 +1682,6 @@
             document.getElementById('modal-message').textContent = message;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-
             const cleanup = () => {
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
@@ -1317,620 +1693,6 @@
             };
         }
 
-        function switchStudentView(viewName) {
-            currentStudentView = viewName;
-            ['lobby', 'videos', 'exam-room', 'history'].forEach(v => {
-                const el = document.getElementById(`view-${v}`);
-                if (el) el.classList.toggle('hidden', v !== viewName);
-            });
-
-            const btnLobby = document.getElementById('btn-view-lobby');
-            const btnVideos = document.getElementById('btn-view-videos');
-            const btnHistory = document.getElementById('btn-view-history');
-
-            const inactiveCls = 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
-
-            if (btnLobby) {
-                btnLobby.className = viewName === 'lobby'
-                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
-                    : inactiveCls;
-            }
-            if (btnVideos) {
-                btnVideos.className = viewName === 'videos'
-                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
-                    : inactiveCls;
-            }
-            if (btnHistory) {
-                btnHistory.className = viewName === 'history'
-                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
-                    : inactiveCls;
-            }
-
-            if (viewName === 'lobby' || viewName === 'history') {
-                refreshStudentCollections();
-            } else if (viewName === 'videos') {
-                renderStudentVideosSection();
-                lucide.createIcons();
-            }
-
-            if (currentStudentSession && !currentStudentSession.isGuest && !currentStudentSession.disabled && currentStudentSessionId) {
-                writeStudentHeartbeatOnce(true);
-            }
-        }
-
-        function renderGuestScorePanel() {
-            const isGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
-            const guestPanel = document.getElementById('guest-score-only-panel');
-            const loggedGrid = document.getElementById('logged-in-history-grid');
-            const scoreDisplay = document.getElementById('guest-only-score-display');
-
-            if (!isGuest) {
-                guestPanel?.classList.add('hidden');
-                loggedGrid?.classList.remove('hidden');
-                return;
-            }
-
-            guestPanel?.classList.remove('hidden');
-            loggedGrid?.classList.add('hidden');
-            if (scoreDisplay) {
-                scoreDisplay.textContent = transientGuestScore10 !== null
-                    ? `${Number(transientGuestScore10).toFixed(2)} / 10`
-                    : 'Chưa có điểm phiên hiện tại';
-            }
-        }
-
-        function renderStudentExamsLobby() {
-            const grid = document.getElementById('student-exams-grid');
-            const kw = (document.getElementById('stu-filter-keyword')?.value || '').trim().toLowerCase();
-            const fLevel = document.getElementById('stu-filter-level')?.value || '';
-            const fSubject = document.getElementById('stu-filter-subject')?.value || '';
-            const fMode = document.getElementById('stu-filter-mode')?.value || '';
-            const fDiff = document.getElementById('stu-filter-difficulty')?.value || '';
-
-            const exams = cachedStudentExams.filter(ex => {
-                if (kw && !String(ex.title || '').toLowerCase().includes(kw)) return false;
-                if (fLevel && (ex.level || 'THPT 10–12') !== fLevel) return false;
-                if (fSubject && (ex.subject || 'Toán') !== fSubject) return false;
-                if (fMode && (ex.mode || 'Đề thi') !== fMode) return false;
-                if (fDiff && (ex.difficulty || 'Trung bình') !== fDiff) return false;
-                return true;
-            });
-            const isGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
-
-            if (exams.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full py-16 text-center text-slate-400 space-y-2 border-2 border-dashed border-slate-200 rounded-2xl">
-                        <p class="text-sm font-semibold text-slate-600">Chưa có đề thi nào được xuất bản hoặc khớp bộ lọc</p>
-                        <p class="text-xs">${isGuest ? 'Hiện Admin Server chưa đăng đề thi nào phù hợp cho chế độ không đăng nhập.' : 'Hãy đợi Admin đăng đề thi thuộc ID Private của bạn hoặc thử đổi bộ lọc.'}</p>
-                    </div>
-                `;
-                return;
-            }
-
-            const now = Date.now();
-            const badgeStyleMap = {
-                emerald: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                rose: 'bg-rose-100 text-rose-800 border-rose-200',
-                amber: 'bg-amber-100 text-amber-800 border-amber-200',
-                slate: 'bg-slate-200 text-slate-700 border-slate-300'
-            };
-
-            grid.innerHTML = exams.map(ex => {
-                const st = getExamAccessState(ex, now);
-                return `
-                    <div class="rounded-2xl border ${st.canTake ? 'border-slate-200 hover:shadow-md' : 'border-slate-200/90 opacity-90'} bg-white overflow-hidden shadow-xs transition flex flex-col">
-                        <div class="h-44 bg-slate-100 relative overflow-hidden flex items-center justify-center border-b border-slate-100">
-                            <img src="${ex.pages?.[0]?.dataUrl || ''}" alt="${escapeHtml(ex.title)}" class="max-h-full max-w-full object-contain">
-                            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-semibold">
-                                ${ex.pages?.length || 0} trang đề gốc
-                            </span>
-                            <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${badgeStyleMap[st.tone] || badgeStyleMap.slate}">
-                                ${escapeHtml(st.label)}
-                            </span>
-                        </div>
-                        <div class="p-4 flex-1 flex flex-col justify-between space-y-4">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${escapeHtml(ex.title)}</h3>
-                                <div class="flex flex-wrap gap-1 mt-1.5">
-                                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(ex.level || 'THPT 10–12')}</span>
-                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(ex.subject || 'Toán')}</span>
-                                    <span class="px-2 py-0.5 rounded bg-violet-50 text-violet-700 text-[10px] font-bold">${escapeHtml(ex.mode || 'Đề thi')}</span>
-                                    <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">${escapeHtml(ex.difficulty || 'Trung bình')}</span>
-                                </div>
-                                <div class="mt-2 flex items-center gap-3 text-xs text-slate-500">
-                                    <span class="font-semibold text-indigo-700">${ex.questions?.length || 0} câu hỏi</span>
-                                    <span>•</span>
-                                    <span class="font-semibold text-amber-700">${ex.durationMinutes || 45} phút</span>
-                                </div>
-                                ${!st.canTake
-                                    ? `<p class="mt-2 text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">${escapeHtml(st.reason)}</p>`
-                                    : ''}
-                            </div>
-
-                            ${st.canTake
-                                ? `<button onclick="startExamById('${ex.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5">
-                                       <i data-lucide="play" class="w-4 h-4"></i>
-                                       <span>Bắt đầu làm bài</span>
-                                   </button>`
-                                : `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed flex items-center justify-center gap-1.5">
-                                       <i data-lucide="lock" class="w-4 h-4"></i>
-                                       <span>Không được phép làm</span>
-                                   </button>`}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function startExamById(examId) {
-            const exam = cachedStudentExams.find(e => e.id === examId);
-            if (!exam) {
-                showToast('Không tìm thấy đề thi này!', 'error');
-                return;
-            }
-
-            const st = getExamAccessState(exam, Date.now());
-            if (!st.canTake) {
-                showToast(st.reason || 'Đề thi hiện không cho phép làm!', 'warning');
-                renderStudentExamsLobby();
-                return;
-            }
-
-            activeExam = exam;
-            activeAnswers = {};
-            activePageIdx = 0;
-            activeZoom = 1.0;
-            isSubmittingExam = false;
-            examStartedAtTs = Date.now();
-            remainingSeconds = (parseInt(exam.durationMinutes, 10) || 45) * 60;
-
-            document.getElementById('room-exam-title').textContent = exam.title;
-            document.getElementById('room-zoom-label').textContent = '100%';
-
-            switchStudentView('exam-room');
-            renderExamPageViewer();
-            renderExamAnswerSheet();
-            updateExamProgressLabel();
-            startCountdownTimer();
-        }
-
-        function startCountdownTimer() {
-            if (timerInterval) clearInterval(timerInterval);
-            updateTimerDisplay();
-
-            timerInterval = setInterval(() => {
-                remainingSeconds--;
-                updateTimerDisplay();
-
-                if (remainingSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    timerInterval = null;
-                    showToast('Hết giờ làm bài! Hệ thống đang tự động nộp bài...', 'warning');
-                    submitActiveExam(true);
-                }
-            }, 1000);
-        }
-
-        function updateTimerDisplay() {
-            const safeSec = Math.max(0, remainingSeconds);
-            const mins = Math.floor(safeSec / 60);
-            const secs = safeSec % 60;
-            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-            const el = document.getElementById('room-timer-display');
-            const box = document.getElementById('timer-box');
-            if (el) el.textContent = formatted;
-
-            if (box) {
-                if (safeSec <= 60) {
-                    box.className = 'px-3.5 py-2 rounded-xl bg-rose-600 text-white font-mono text-sm font-bold flex items-center gap-2 animate-pulse';
-                } else {
-                    box.className = 'px-3.5 py-2 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold flex items-center gap-2';
-                }
-            }
-        }
-
-        function renderExamPageViewer() {
-            if (!activeExam) return;
-            const pages = activeExam.pages || [];
-            const viewer = document.getElementById('room-page-viewer');
-            const indicator = document.getElementById('room-page-indicator');
-
-            if (pages.length === 0) {
-                indicator.textContent = 'Trang 0 / 0';
-                viewer.innerHTML = `<p class="text-xs text-slate-400">Đề thi không có trang ảnh.</p>`;
-                return;
-            }
-
-            const page = pages[activePageIdx];
-            indicator.textContent = `Trang ${activePageIdx + 1} / ${pages.length}`;
-            const widthPct = Math.round(activeZoom * 100);
-
-            viewer.innerHTML = `
-                <img src="${page.dataUrl}" alt="Trang ${activePageIdx + 1}" style="width: ${widthPct}%; max-width: none;" class="h-auto rounded-lg shadow-sm border border-slate-200 bg-white">
-            `;
-        }
-
-        function changeExamPage(delta) {
-            if (!activeExam || !activeExam.pages?.length) return;
-            const next = activePageIdx + delta;
-            if (next >= 0 && next < activeExam.pages.length) {
-                activePageIdx = next;
-                renderExamPageViewer();
-            }
-        }
-
-        function adjustExamZoom(delta) {
-            activeZoom = Math.min(2.0, Math.max(0.6, +(activeZoom + delta).toFixed(2)));
-            document.getElementById('room-zoom-label').textContent = `${Math.round(activeZoom * 100)}%`;
-            renderExamPageViewer();
-        }
-
-        function renderExamAnswerSheet() {
-            if (!activeExam) return;
-            const sheet = document.getElementById('room-answer-sheet');
-            const questions = activeExam.questions || [];
-
-            sheet.innerHTML = questions.map((q, qIdx) => {
-                const qNum = q?.number ?? (qIdx + 1);
-
-                // Câu Đúng / Sai có từng ý (giống cách hiển thị bên trang Admin)
-                if (q?.type === 'tf' && Array.isArray(q.statements) && q.statements.length > 0) {
-                    const allAnswered = q.statements.every((st, sIdx) => {
-                        const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
-                        return hasAnsweredValue(activeAnswers[`${qNum}_${keySuffix}`]);
-                    });
-
-                    return `
-                        <div class="p-3.5 rounded-xl border ${allAnswered ? 'border-emerald-300 bg-emerald-50/25' : 'border-indigo-200 bg-indigo-50/30'} space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-xs sm:text-sm text-slate-900">Câu ${qNum} <span class="text-[11px] font-semibold text-indigo-700">(Đúng / Sai từng ý)</span></span>
-                                <span class="text-[11px] font-semibold text-slate-500">${q.statements.length} ý</span>
-                            </div>
-
-                            <div class="space-y-1.5 pl-2 border-l-2 border-indigo-300">
-                                ${q.statements.map((st, sIdx) => {
-                                    const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
-                                    const ansKey = `${qNum}_${keySuffix}`;
-                                    const lbl = st?.label || `Ý ${keySuffix})`;
-                                    const chosen = activeAnswers[ansKey] || '';
-
-                                    return `
-                                        <div class="p-2 rounded-lg bg-white border ${chosen ? 'border-emerald-300' : 'border-slate-200'} flex items-center justify-between gap-2">
-                                            <span class="text-xs font-bold text-slate-800">${escapeHtml(lbl)}</span>
-                                            <div class="flex items-center gap-1.5 shrink-0">
-                                                ${['Đúng', 'Sai'].map(ch => {
-                                                    const selected = chosen === ch;
-                                                    return `
-                                                        <button type="button" onclick="selectStudentAnswer('${escapeHtml(ansKey)}', '${ch}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
-                                                            ${ch}
-                                                        </button>
-                                                    `;
-                                                }).join('')}
-                                            </div>
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    `;
-                }
-
-                // Câu trả lời ngắn: thêm ô nhập đáp án
-                if (q?.type === 'short') {
-                    const ansKey = `${qNum}`;
-                    const val = activeAnswers[ansKey] || '';
-                    const isFilled = hasAnsweredValue(val);
-
-                    return `
-                        <div class="p-3 rounded-xl border ${isFilled ? 'border-emerald-300 bg-emerald-50/30' : 'border-amber-200 bg-amber-50/40'} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 shrink-0">
-                                <span class="font-bold text-xs sm:text-sm text-slate-900">Câu ${qNum}</span>
-                                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Trả lời ngắn</span>
-                            </div>
-                            <input
-                                type="text"
-                                value="${escapeHtml(val)}"
-                                oninput="updateShortStudentAnswer('${escapeHtml(ansKey)}', this.value)"
-                                placeholder="Nhập đáp án của bạn..."
-                                class="w-full sm:w-52 bg-white border ${isFilled ? 'border-emerald-400' : 'border-amber-300'} focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none"
-                            >
-                        </div>
-                    `;
-                }
-
-                const isMcq = q.type === 'mcq';
-                const choices = isMcq ? ['A', 'B', 'C', 'D'] : ['Đúng', 'Sai'];
-                const ansKey = `${qNum}`;
-                const chosen = activeAnswers[ansKey] || '';
-
-                return `
-                    <div class="p-3 rounded-xl border ${chosen ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
-                        <span class="font-bold text-xs sm:text-sm text-slate-900 w-16">Câu ${qNum}</span>
-                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                            ${choices.map(ch => {
-                                const selected = chosen === ch;
-                                return `
-                                    <button type="button" onclick="selectStudentAnswer('${escapeHtml(ansKey)}', '${ch}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
-                                        ${ch}
-                                    </button>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function selectStudentAnswer(ansKey, choice) {
-            const key = String(ansKey);
-            if (activeAnswers[key] === choice) {
-                delete activeAnswers[key];
-            } else {
-                activeAnswers[key] = choice;
-            }
-            renderExamAnswerSheet();
-            updateExamProgressLabel();
-            if (currentStudentSession && !currentStudentSession.isGuest && !currentStudentSession.disabled && currentStudentSessionId) {
-                writeStudentHeartbeatOnce(true);
-            }
-        }
-
-        function updateShortStudentAnswer(ansKey, value) {
-            const key = String(ansKey);
-            activeAnswers[key] = value;
-            updateExamProgressLabel();
-            if (currentStudentSession && !currentStudentSession.isGuest && !currentStudentSession.disabled && currentStudentSessionId) {
-                writeStudentHeartbeatOnce(true);
-            }
-        }
-
-        function updateExamProgressLabel() {
-            if (!activeExam) return;
-            const units = getGradableUnitsForExam(activeExam);
-            const total = units.length;
-            const answered = units.filter(u => hasAnsweredValue(activeAnswers[u.answerKey])).length;
-            document.getElementById('room-progress-text').textContent = `Đã trả lời: ${answered} / ${total} mục`;
-        }
-
-        function confirmSubmitExam() {
-            if (!activeExam) return;
-            const units = getGradableUnitsForExam(activeExam);
-            const total = units.length;
-            const answered = units.filter(u => hasAnsweredValue(activeAnswers[u.answerKey])).length;
-            const unanswered = total - answered;
-
-            const msg = unanswered > 0
-                ? `Bạn còn <strong>${unanswered}</strong> mục chưa trả lời. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`
-                : `Bạn đã trả lời đủ <strong>${total}/${total}</strong> mục. Xác nhận nộp bài?`;
-
-            showCustomConfirm('Xác nhận nộp bài', msg, () => submitActiveExam(false));
-        }
-
-        function exitExamRoomWithoutSubmit() {
-            showCustomConfirm(
-                'Thoát khỏi phòng thi',
-                'Bài làm hiện tại sẽ không được lưu nếu bạn thoát khi chưa nộp. Bạn có chắc muốn thoát?',
-                () => {
-                    if (timerInterval) clearInterval(timerInterval);
-                    activeExam = null;
-                    activeAnswers = {};
-                    switchStudentView('lobby');
-                }
-            );
-        }
-
-        async function submitActiveExam(isAutoSubmit = false) {
-            if (!activeExam || isSubmittingExam) return;
-            isSubmittingExam = true;
-
-            if (timerInterval) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-            }
-
-            const units = getGradableUnitsForExam(activeExam);
-            const totalQ = units.length || 1;
-            const pointsPerQ = 10 / totalQ;
-
-            let correctCount = 0;
-            let wrongCount = 0;
-            let unansweredCount = 0;
-            let totalScore = 0;
-
-            const details = units.map(u => {
-                const rawStuAns = activeAnswers[u.answerKey] ?? '';
-                const stuAns = String(rawStuAns).trim();
-                const corAns = String(u.correctAnswer ?? '').trim();
-                let status = 'unanswered';
-                let earned = 0;
-
-                if (!stuAns) {
-                    status = 'unanswered';
-                    unansweredCount++;
-                } else if (corAns && stuAns.toLowerCase().replace(/\s+/g, ' ') === corAns.toLowerCase().replace(/\s+/g, ' ')) {
-                    status = 'correct';
-                    earned = pointsPerQ;
-                    correctCount++;
-                    totalScore += pointsPerQ;
-                } else {
-                    status = 'wrong';
-                    wrongCount++;
-                }
-
-                return {
-                    number: u.number,
-                    statementLabel: u.statementLabel || '',
-                    studentAnswer: stuAns,
-                    correctAnswer: corAns,
-                    status: status,
-                    earned: +earned.toFixed(4),
-                    adminComment: ''
-                };
-            });
-
-            const finalScore10 = Math.min(10, +totalScore.toFixed(2));
-            const isGuest = isGuestSkipSession || Boolean(currentStudentSession?.isGuest);
-
-            if (isGuest) {
-                transientGuestScore10 = finalScore10;
-                activeExam = null;
-                activeAnswers = {};
-                switchStudentView('history');
-                showToast(`Nộp bài thành công! Điểm: ${finalScore10.toFixed(2)} / 10`, 'success');
-                isSubmittingExam = false;
-                return;
-            }
-
-            const timeTakenSeconds = Math.max(1, Math.floor((Date.now() - examStartedAtTs) / 1000));
-            const subId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-
-            const submissionObj = {
-                id: subId,
-                examId: activeExam.id,
-                examTitle: activeExam.title,
-                level: activeExam.level || 'THPT 10–12',
-                subject: activeExam.subject || 'Toán',
-                mode: activeExam.mode || 'Đề thi',
-                difficulty: activeExam.difficulty || 'Trung bình',
-                adminPrivateId: String(currentStudentSession?.adminPrivateId || activeExam.adminPrivateId || '').toUpperCase(),
-                studentUser: currentStudentSession?.user || '',
-                studentName: currentStudentSession?.fullName || currentStudentSession?.user || 'Học sinh',
-                submittedAt: new Date().toLocaleString('vi-VN'),
-                submittedAtTs: Date.now(),
-                timeTakenSeconds: timeTakenSeconds,
-                autoSubmitted: Boolean(isAutoSubmit),
-                totalQuestions: units.length,
-                correctCount: correctCount,
-                wrongCount: wrongCount,
-                unansweredCount: unansweredCount,
-                score10: finalScore10,
-                details: details,
-                overallComment: '',
-                hasAdminFeedback: false,
-                reviewedAt: ''
-            };
-
-            try {
-                await rtdb.ref(`submissions/${subId}`).set(submissionObj);
-                activeExam = null;
-                activeAnswers = {};
-                selectedStudentSubmissionId = subId;
-
-                switchStudentView('history');
-                openStudentSubmissionDetail(subId);
-                showToast(`Nộp bài thành công! Điểm của bạn: ${finalScore10.toFixed(2)} / 10`, 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('Lỗi khi nộp bài lên Firebase Realtime Database!', 'error');
-            } finally {
-                isSubmittingExam = false;
-            }
-        }
-
-        function renderStudentSubmissionsHistory() {
-            const container = document.getElementById('student-submissions-list');
-            const subs = cachedStudentSubmissions;
-
-            if (subs.length === 0) {
-                container.innerHTML = `
-                    <div class="py-12 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl p-4">
-                        Bạn chưa nộp bài thi nào. Hãy chọn một đề thi ở danh sách để bắt đầu làm bài.
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = subs.map(sub => {
-                const active = sub.id === selectedStudentSubmissionId;
-                const details = Array.isArray(sub.details) ? sub.details : [];
-                const hasComment = Boolean(sub.overallComment) || details.some(d => Boolean(d?.adminComment));
-
-                return `
-                    <div onclick="openStudentSubmissionDetail('${sub.id}')" class="p-3.5 rounded-xl border cursor-pointer transition ${active ? 'border-emerald-500 bg-emerald-50/40 shadow-xs' : 'border-slate-200 hover:border-emerald-300 bg-white'}">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(sub.examTitle)}</div>
-                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold shrink-0">
-                                ${Number(sub.score10 || 0).toFixed(2)} đ
-                            </span>
-                        </div>
-                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                            <span>Đúng ${sub.correctCount || 0}/${sub.totalQuestions || 0} • ${escapeHtml(sub.submittedAt || '')}</span>
-                            ${hasComment
-                                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">Có nhận xét Admin</span>`
-                                : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">Chờ nhận xét</span>`}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function openStudentSubmissionDetail(subId) {
-            const sub = cachedStudentSubmissions.find(s => s.id === subId);
-            if (!sub) return;
-
-            selectedStudentSubmissionId = subId;
-            renderStudentSubmissionsHistory();
-
-            document.getElementById('stu-detail-placeholder').classList.add('hidden');
-            document.getElementById('stu-detail-panel').classList.remove('hidden');
-
-            document.getElementById('stu-res-exam-title').textContent = sub.examTitle;
-            document.getElementById('stu-res-meta').textContent = `Thí sinh: ${sub.studentName} • Nộp lúc: ${sub.submittedAt || '--'}`;
-            document.getElementById('stu-res-score').textContent = `${Number(sub.score10 || 0).toFixed(2)} / 10`;
-
-            const commentEl = document.getElementById('stu-overall-comment-text');
-            const reviewedAtEl = document.getElementById('stu-reviewed-at');
-            if (sub.overallComment) {
-                commentEl.textContent = sub.overallComment;
-                commentEl.className = 'text-sm text-slate-900 font-medium whitespace-pre-line pt-1';
-            } else {
-                commentEl.textContent = 'Admin chưa nhập nhận xét tổng quát cho bài làm này.';
-                commentEl.className = 'text-sm text-slate-500 italic whitespace-pre-line pt-1';
-            }
-            reviewedAtEl.textContent = sub.reviewedAt ? `Cập nhật: ${sub.reviewedAt}` : '';
-
-            const listEl = document.getElementById('stu-res-questions-list');
-            const details = Array.isArray(sub.details) ? sub.details : [];
-            listEl.innerHTML = details.map(item => {
-                let badge = '';
-                let boxClass = 'border-slate-200 bg-white';
-
-                if (item.status === 'correct') {
-                    badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold">Đúng (+${Number(item.earned || 0).toFixed(2)}đ)</span>`;
-                    boxClass = 'border-emerald-200 bg-emerald-50/30';
-                } else if (item.status === 'wrong') {
-                    badge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Sai (0đ)</span>`;
-                    boxClass = 'border-rose-200 bg-rose-50/30';
-                } else {
-                    badge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold">Chưa làm (0đ)</span>`;
-                    boxClass = 'border-slate-300 bg-slate-50';
-                }
-
-                const qLabel = item.statementLabel
-                    ? `Câu ${item.number} (${item.statementLabel})`
-                    : `Câu ${item.number}`;
-
-                return `
-                    <div class="p-3 rounded-xl border ${boxClass} space-y-1.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="font-bold text-slate-900">${escapeHtml(qLabel)}:</span>
-                                <span>Bạn chọn/nhập: <strong>${escapeHtml(item.studentAnswer || '(Bỏ trống)')}</strong></span>
-                                <span class="text-slate-400">|</span>
-                                <span>Đáp án đúng: <strong class="text-emerald-700">${escapeHtml(item.correctAnswer)}</strong></span>
-                            </div>
-                            ${badge}
-                        </div>
-                        ${item.adminComment
-                            ? `<div class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-lg px-3 py-2">
-                                   <span class="font-bold text-indigo-700">Nhận xét của Admin:</span> ${escapeHtml(item.adminComment)}
-                               </div>`
-                            : ''}
-                    </div>
-                `;
-            }).join('');
-        }
-
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
@@ -1940,6 +1702,20 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            attachStudentRealtimeListeners();
+            const loggedIn = await checkStudentAuthOnLoad();
+            if (loggedIn) {
+                refreshStudentCollections();
+            }
+            lobbyStatusTimer = setInterval(() => {
+                if (!document.getElementById('student-main-content').classList.contains('hidden')) {
+                    renderStudentExamsLobby();
+                }
+            }, 5000);
+        });
     </script>
 </body>
 </html>
