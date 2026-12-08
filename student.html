@@ -119,6 +119,10 @@
                         <i data-lucide="layout-grid" class="w-4 h-4"></i>
                         <span>Danh sách đề thi</span>
                     </button>
+                    <button onclick="switchStudentView('videos')" id="btn-view-videos" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                        <i data-lucide="video" class="w-4 h-4"></i>
+                        <span>Video dạy học (<span id="badge-stu-videos">0</span>)</span>
+                    </button>
                     <button onclick="switchStudentView('history')" id="btn-view-history" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
                         <i data-lucide="history" class="w-4 h-4"></i>
                         <span>Lịch sử & Nhận xét (<span id="badge-stu-history">0</span>)</span>
@@ -219,6 +223,71 @@
                     </div>
 
                     <div id="student-exams-grid" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 1B: THẺ VIDEO DẠY HỌC RIÊNG -->
+            <section id="view-videos" class="hidden fade-in space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="video" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-900">Video Dạy Học</h2>
+                                <p class="text-xs text-slate-500 mt-0.5">Xem bài giảng & chữa đề được đồng bộ realtime từ Admin / Admin Server.</p>
+                            </div>
+                        </div>
+                        <button onclick="refreshStudentCollections()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Làm mới video</span>
+                        </button>
+                    </div>
+
+                    <!-- Bộ lọc phân loại video dạy học -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                        <input type="text" id="vid-filter-keyword" oninput="renderStudentVideosSection()" placeholder="Tìm tên bài giảng..." class="bg-white focus:bg-white border border-slate-300 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs focus:outline-none">
+
+                        <select id="vid-filter-grade" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                            <option value="">Tất cả Cấp / Lớp</option>
+                            <option value="Lớp 6">THCS — Lớp 6</option>
+                            <option value="Lớp 7">THCS — Lớp 7</option>
+                            <option value="Lớp 8">THCS — Lớp 8</option>
+                            <option value="Lớp 9">THCS — Lớp 9</option>
+                            <option value="Lớp 10">THPT — Lớp 10</option>
+                            <option value="Lớp 11">THPT — Lớp 11</option>
+                            <option value="Lớp 12">THPT — Lớp 12</option>
+                            <option value="Ôn thi vào 10">Ôn thi vào 10</option>
+                            <option value="Ôn thi THPT Quốc Gia">Ôn thi THPT Quốc Gia</option>
+                        </select>
+
+                        <select id="vid-filter-subject" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                            <option value="">Tất cả Môn học</option>
+                            <option value="Toán">Toán</option>
+                            <option value="Ngữ văn">Ngữ văn</option>
+                            <option value="Tiếng Anh">Tiếng Anh</option>
+                            <option value="Ngoại ngữ">Ngoại ngữ</option>
+                            <option value="Lịch sử">Lịch sử</option>
+                            <option value="Địa lí">Địa lí</option>
+                            <option value="Tin học">Tin học</option>
+                        </select>
+
+                        <select id="vid-filter-mode" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                            <option value="">Tất cả Dạng bài</option>
+                            <option value="Đề thi">Đề thi</option>
+                            <option value="Luyện tập">Luyện tập</option>
+                        </select>
+
+                        <select id="vid-filter-difficulty" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                            <option value="">Tất cả Mức độ</option>
+                            <option value="Dễ">Dễ</option>
+                            <option value="Trung bình">Trung bình</option>
+                            <option value="Nâng cao">Nâng cao</option>
+                        </select>
+                    </div>
+
+                    <div id="student-videos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
                 </div>
             </section>
 
@@ -392,6 +461,7 @@
         let examsMap = {};
         let guestExamsMap = {};
         let submissionsMap = {};
+        let videosMap = {};
 
         let cachedStudentExams = [];
         let cachedStudentSubmissions = [];
@@ -405,6 +475,103 @@
         let examStartedAtTs = 0;
         let isSubmittingExam = false;
         let selectedStudentSubmissionId = null;
+
+        // =========================================================================
+        // VIDEO DẠY HỌC (ĐỒNG BỘ TỪ ADMIN & ADMINSERVER)
+        // =========================================================================
+        function extractYouTubeEmbedUrl(url) {
+            const raw = String(url || '').trim();
+            if (!raw) return '';
+            const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/;
+            const m = raw.match(regExp);
+            return m && m[1] ? `https://www.youtube.com/embed/${m[1]}` : '';
+        }
+
+        function buildStudentVideoPlayerHtml(vid) {
+            const url = String(vid?.videoUrl || '').trim();
+            const ytEmbed = extractYouTubeEmbedUrl(url);
+            if (ytEmbed) {
+                return `<iframe src="${escapeHtml(ytEmbed)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+            }
+            if (url) {
+                return `<video src="${escapeHtml(url)}" controls class="w-full h-full object-contain bg-black"></video>`;
+            }
+            return `<span class="text-xs text-slate-400">Không có link video</span>`;
+        }
+
+        function formatStudentVideoCategory(vid) {
+            const parts = [];
+            if (vid?.levelGroup && vid?.grade && vid.levelGroup !== vid.grade) {
+                parts.push(`${vid.levelGroup} - ${vid.grade}`);
+            } else if (vid?.grade || vid?.levelGroup) {
+                parts.push(vid.grade || vid.levelGroup);
+            }
+            if (vid?.subject) parts.push(vid.subject);
+            if (vid?.examMode) parts.push(vid.examMode);
+            if (vid?.examMode === 'Đề thi' && vid?.difficulty) parts.push(vid.difficulty);
+            return parts.join(' • ');
+        }
+
+        function renderStudentVideosSection() {
+            const allVideos = Object.values(videosMap || {})
+                .filter(Boolean)
+                .sort((a, b) => (b.createdAtTs || 0) - (a.createdAtTs || 0));
+
+            const badgeEl = document.getElementById('badge-stu-videos');
+            if (badgeEl) badgeEl.textContent = allVideos.length;
+
+            const grid = document.getElementById('student-videos-grid');
+            if (!grid) return;
+
+            const kw = (document.getElementById('vid-filter-keyword')?.value || '').trim().toLowerCase();
+            const fGrade = document.getElementById('vid-filter-grade')?.value || '';
+            const fSubject = document.getElementById('vid-filter-subject')?.value || '';
+            const fMode = document.getElementById('vid-filter-mode')?.value || '';
+            const fDiff = document.getElementById('vid-filter-difficulty')?.value || '';
+
+            const filtered = allVideos.filter(vid => {
+                if (kw) {
+                    const hay = `${vid.title || ''} ${vid.description || ''} ${vid.subject || ''} ${vid.grade || ''}`.toLowerCase();
+                    if (!hay.includes(kw)) return false;
+                }
+                if (fGrade && (vid.grade || '') !== fGrade && (vid.levelGroup || '') !== fGrade) return false;
+                if (fSubject && (vid.subject || '') !== fSubject) return false;
+                if (fMode && (vid.examMode || '') !== fMode) return false;
+                if (fDiff && (vid.difficulty || '') !== fDiff) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-slate-400 space-y-2 border-2 border-dashed border-slate-200 rounded-2xl">
+                        <p class="text-sm font-semibold text-slate-600">Chưa có video dạy học nào khớp bộ lọc</p>
+                        <p class="text-xs">Hãy kiểm tra lại bộ lọc hoặc đợi Admin / Admin Server xuất bản video mới.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(vid => {
+                const catText = formatStudentVideoCategory(vid);
+                return `
+                    <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
+                        <div class="aspect-video bg-slate-900 relative overflow-hidden flex items-center justify-center border-b border-slate-100">
+                            ${buildStudentVideoPlayerHtml(vid)}
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col justify-between space-y-2.5">
+                            <div>
+                                ${catText ? `<div class="mb-1.5 inline-block px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">${escapeHtml(catText)}</div>` : ''}
+                                <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${escapeHtml(vid.title)}</h3>
+                                ${vid.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-3">${escapeHtml(vid.description)}</p>` : ''}
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+                                ${escapeHtml(vid.createdAt || '')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
 
         function clearTransientGuestMemory() {
             if (timerInterval) {
@@ -820,6 +987,11 @@
                 submissionsMap = snap.val() || {};
                 refreshStudentCollections();
             });
+
+            rtdb.ref('videos').on('value', (snap) => {
+                videosMap = snap.val() || {};
+                renderStudentVideosSection();
+            });
         }
 
         function syncCurrentStudentAccountState() {
@@ -1051,6 +1223,7 @@
                 cachedStudentSubmissions = [];
                 document.getElementById('badge-stu-history').textContent = transientGuestScore10 !== null ? '1' : '0';
                 renderStudentExamsLobby();
+                renderStudentVideosSection();
                 renderGuestScorePanel();
                 return;
             }
@@ -1080,6 +1253,7 @@
 
             document.getElementById('badge-stu-history').textContent = filteredSubs.length;
             renderStudentExamsLobby();
+            renderStudentVideosSection();
             renderStudentSubmissionsHistory();
 
             if (selectedStudentSubmissionId) {
@@ -1145,22 +1319,38 @@
 
         function switchStudentView(viewName) {
             currentStudentView = viewName;
-            ['lobby', 'exam-room', 'history'].forEach(v => {
+            ['lobby', 'videos', 'exam-room', 'history'].forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) el.classList.toggle('hidden', v !== viewName);
             });
 
             const btnLobby = document.getElementById('btn-view-lobby');
+            const btnVideos = document.getElementById('btn-view-videos');
             const btnHistory = document.getElementById('btn-view-history');
 
-            if (viewName === 'lobby') {
-                btnLobby.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5';
-                btnHistory.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
+            const inactiveCls = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
+
+            if (btnLobby) {
+                btnLobby.className = viewName === 'lobby'
+                    ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5'
+                    : inactiveCls;
+            }
+            if (btnVideos) {
+                btnVideos.className = viewName === 'videos'
+                    ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5'
+                    : inactiveCls;
+            }
+            if (btnHistory) {
+                btnHistory.className = viewName === 'history'
+                    ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5'
+                    : inactiveCls;
+            }
+
+            if (viewName === 'lobby' || viewName === 'history') {
                 refreshStudentCollections();
-            } else if (viewName === 'history') {
-                btnHistory.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-xs transition flex items-center gap-1.5';
-                btnLobby.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5';
-                refreshStudentCollections();
+            } else if (viewName === 'videos') {
+                renderStudentVideosSection();
+                lucide.createIcons();
             }
 
             if (currentStudentSession && !currentStudentSession.isGuest && !currentStudentSession.disabled && currentStudentSessionId) {
