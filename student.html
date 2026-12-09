@@ -633,26 +633,56 @@
             renderStudentVideosSection();
         }
 
+        function normalizeGradeToken(val) {
+            const raw = String(val || '').trim().replace(/\s+/g, ' ');
+            if (!raw) return '';
+            const parts = raw.split(/\s*(?:—|-|–)\s*/);
+            return parts[parts.length - 1].trim().toLowerCase();
+        }
+
+        function normalizeSubjectToken(val) {
+            const raw = String(val || '').trim().toLowerCase();
+            if (!raw) return '';
+            if (raw === 'lý' || raw === 'lí' || raw === 'vật lý' || raw === 'vật lí') return 'li';
+            if (raw === 'hóa' || raw === 'hoá' || raw === 'hóa học' || raw === 'hoá học') return 'hoa';
+            if (raw === 'địa' || raw === 'địa lí' || raw === 'địa lý') return 'dia';
+            return raw;
+        }
+
         function matchesCategoryFilter(item, { grade, subject, mode, difficulty, hsaOpt, hsaSci }) {
             if (grade) {
+                const targetGradeNorm = normalizeGradeToken(grade);
                 const itemGrade = String(item?.grade || item?.level || '').trim();
                 const itemGroup = String(item?.levelGroup || '').trim();
-                if (itemGrade !== grade && itemGroup !== grade) return false;
+                const exactMatch = itemGrade === grade || itemGroup === grade;
+                const normMatch =
+                    (itemGrade && normalizeGradeToken(itemGrade) === targetGradeNorm) ||
+                    (itemGroup && normalizeGradeToken(itemGroup) === targetGradeNorm);
+                if (!exactMatch && !normMatch) return false;
             }
             if (subject) {
-                if (String(item?.subject || '').trim() !== subject) return false;
+                const itemSubj = String(item?.subject || '').trim();
+                if (itemSubj !== subject && normalizeSubjectToken(itemSubj) !== normalizeSubjectToken(subject)) {
+                    return false;
+                }
             }
             if (mode) {
-                if (String(item?.examMode || item?.mode || '').trim() !== mode) return false;
+                const itemMode = String(item?.examMode || item?.mode || '').trim();
+                if (itemMode !== mode && itemMode.toLowerCase() !== mode.toLowerCase()) return false;
             }
             if (difficulty) {
-                if (String(item?.difficulty || '').trim() !== difficulty) return false;
+                const itemDiff = String(item?.difficulty || '').trim();
+                if (itemDiff !== difficulty && itemDiff.toLowerCase() !== difficulty.toLowerCase()) return false;
             }
             if (hsaOpt) {
-                if (String(item?.hsaOption || '').trim() !== hsaOpt) return false;
+                const itemHsaOpt = String(item?.hsaOption || '').trim();
+                if (itemHsaOpt !== hsaOpt && itemHsaOpt.toLowerCase() !== hsaOpt.toLowerCase()) return false;
             }
             if (hsaSci) {
-                if (String(item?.hsaScience || '').trim() !== hsaSci) return false;
+                const itemHsaSci = String(item?.hsaScience || '').trim();
+                if (itemHsaSci !== hsaSci && normalizeSubjectToken(itemHsaSci) !== normalizeSubjectToken(hsaSci)) {
+                    return false;
+                }
             }
             return true;
         }
