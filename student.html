@@ -180,48 +180,65 @@
                         </button>
                     </div>
 
-                    <!-- Bộ lọc phân loại đề thi & luyện tập -->
-                    <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                        <input type="text" id="stu-filter-keyword" oninput="renderStudentExamsLobby()" placeholder="Tìm tên đề thi..." class="bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs focus:outline-none">
+                    <!-- Bộ lọc phân loại đề thi & luyện tập (Đồng bộ cấu trúc mới) -->
+                    <div class="mt-4 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <input type="text" id="stu-filter-keyword" oninput="renderStudentExamsLobby()" placeholder="Tìm tên đề thi..." class="bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs focus:outline-none">
 
-                        <select id="stu-filter-level" onchange="renderStudentExamsLobby()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Cấp / Khối</option>
-                            <option value="THCS 6–9">THCS 6–9</option>
-                            <option value="THPT 10–12">THPT 10–12</option>
-                            <option value="Ôn thi vào 10">Ôn thi vào 10</option>
-                            <option value="Ôn thi THPT Quốc Gia">Ôn thi THPT Quốc Gia</option>
-                        </select>
+                            <select id="stu-filter-level" onchange="handleStudentLobbyFilterChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Cấp & Lớp</option>
+                                <optgroup label="THCS (Lớp 6 - 9)">
+                                    <option value="THCS — Lớp 6">THCS — Lớp 6</option>
+                                    <option value="THCS — Lớp 7">THCS — Lớp 7</option>
+                                    <option value="THCS — Lớp 8">THCS — Lớp 8</option>
+                                    <option value="THCS — Lớp 9">THCS — Lớp 9</option>
+                                </optgroup>
+                                <optgroup label="THPT (Lớp 10 - 12)">
+                                    <option value="THPT — Lớp 10">THPT — Lớp 10</option>
+                                    <option value="THPT — Lớp 11">THPT — Lớp 11</option>
+                                    <option value="THPT — Lớp 12">THPT — Lớp 12</option>
+                                </optgroup>
+                                <optgroup label="Mục ôn thi chuyên biệt">
+                                    <option value="Ôn thi vào 10">Ôn thi vào 10</option>
+                                    <option value="Ôn thi THPT Quốc Gia">Ôn thi THPT Quốc Gia</option>
+                                    <option value="Ôn thi ĐGNL - HSA">Ôn thi ĐGNL - HSA</option>
+                                    <option value="Ôn thi ĐGTD – TSA">Ôn thi ĐGTD – TSA</option>
+                                </optgroup>
+                            </select>
 
-                        <select id="stu-filter-subject" onchange="renderStudentExamsLobby()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Môn học</option>
-                            <option value="Toán">Toán</option>
-                            <option value="Ngữ văn">Ngữ văn</option>
-                            <option value="Tiếng Anh">Tiếng Anh</option>
-                            <option value="Vật lí">Vật lí</option>
-                            <option value="Hóa học">Hóa học</option>
-                            <option value="Sinh học">Sinh học</option>
-                            <option value="Lịch sử">Lịch sử</option>
-                            <option value="Địa lí">Địa lí</option>
-                            <option value="GDKT & Pháp luật">GDKT & Pháp luật</option>
-                            <option value="Tin học">Tin học</option>
-                            <option value="Công nghệ">Công nghệ</option>
-                            <option value="Tổng hợp">Tổng hợp</option>
-                        </select>
+                            <select id="stu-filter-subject" onchange="handleStudentLobbyFilterChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold"></select>
 
-                        <select id="stu-filter-mode" onchange="renderStudentExamsLobby()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Hình thức</option>
-                            <option value="Đề thi">Đề thi</option>
-                            <option value="Luyện tập">Luyện tập</option>
-                        </select>
+                            <select id="stu-filter-mode" onchange="handleStudentLobbyFilterChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Hình thức</option>
+                                <option value="Đề thi">Đề thi</option>
+                                <option value="Luyện tập">Luyện tập</option>
+                            </select>
 
-                        <select id="stu-filter-difficulty" onchange="renderStudentExamsLobby()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Mức độ</option>
-                            <option value="Nhận biết">Nhận biết</option>
-                            <option value="Thông hiểu">Thông hiểu</option>
-                            <option value="Vận dụng">Vận dụng</option>
-                            <option value="Vận dụng cao">Vận dụng cao</option>
-                            <option value="Tổng hợp">Tổng hợp</option>
-                        </select>
+                            <select id="stu-filter-difficulty" onchange="renderStudentExamsLobby()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Mức độ</option>
+                                <option value="Nhận biết">Nhận biết</option>
+                                <option value="Thông hiểu">Thông hiểu</option>
+                                <option value="Vận dụng">Vận dụng</option>
+                                <option value="Vận dụng cao">Vận dụng cao</option>
+                                <option value="Tổng hợp">Tổng hợp</option>
+                            </select>
+                        </div>
+
+                        <div id="stu-hsa-filter-wrap" class="hidden grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <select id="stu-filter-hsa-opt" onchange="handleStudentLobbyFilterChange()" class="bg-indigo-50/50 border border-indigo-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả lựa chọn HSA</option>
+                                <option value="Tiếng Anh">Tiếng Anh</option>
+                                <option value="Khoa học">Khoa học</option>
+                            </select>
+                            <select id="stu-filter-hsa-sci" onchange="renderStudentExamsLobby()" class="hidden bg-indigo-50/50 border border-indigo-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả môn Khoa học (HSA)</option>
+                                <option value="Vật lý">Vật lý</option>
+                                <option value="Hóa học">Hóa học</option>
+                                <option value="Sinh học">Sinh học</option>
+                                <option value="Lịch sử">Lịch sử</option>
+                                <option value="Địa lý">Địa lý</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div id="student-exams-grid" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
@@ -247,48 +264,65 @@
                         </button>
                     </div>
 
-                    <!-- Bộ lọc phân loại video dạy học -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-                        <input type="text" id="vid-filter-keyword" oninput="renderStudentVideosSection()" placeholder="Tìm tên bài giảng..." class="bg-white focus:bg-white border border-slate-300 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs focus:outline-none">
+                    <!-- Bộ lọc phân loại video dạy học (Đồng bộ cấu trúc mới) -->
+                    <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <input type="text" id="vid-filter-keyword" oninput="renderStudentVideosSection()" placeholder="Tìm tên bài giảng..." class="bg-white focus:bg-white border border-slate-300 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs focus:outline-none">
 
-                        <select id="vid-filter-grade" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Cấp / Lớp</option>
-                            <option value="Lớp 6">THCS — Lớp 6</option>
-                            <option value="Lớp 7">THCS — Lớp 7</option>
-                            <option value="Lớp 8">THCS — Lớp 8</option>
-                            <option value="Lớp 9">THCS — Lớp 9</option>
-                            <option value="Lớp 10">THPT — Lớp 10</option>
-                            <option value="Lớp 11">THPT — Lớp 11</option>
-                            <option value="Lớp 12">THPT — Lớp 12</option>
-                            <option value="Ôn thi vào 10">Ôn thi vào 10</option>
-                            <option value="Ôn thi THPT Quốc Gia">Ôn thi THPT Quốc Gia</option>
-                        </select>
+                            <select id="vid-filter-grade" onchange="handleStudentVideoFilterChange()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Cấp & Lớp</option>
+                                <optgroup label="THCS (Lớp 6 - 9)">
+                                    <option value="THCS — Lớp 6">THCS — Lớp 6</option>
+                                    <option value="THCS — Lớp 7">THCS — Lớp 7</option>
+                                    <option value="THCS — Lớp 8">THCS — Lớp 8</option>
+                                    <option value="THCS — Lớp 9">THCS — Lớp 9</option>
+                                </optgroup>
+                                <optgroup label="THPT (Lớp 10 - 12)">
+                                    <option value="THPT — Lớp 10">THPT — Lớp 10</option>
+                                    <option value="THPT — Lớp 11">THPT — Lớp 11</option>
+                                    <option value="THPT — Lớp 12">THPT — Lớp 12</option>
+                                </optgroup>
+                                <optgroup label="Mục ôn thi chuyên biệt">
+                                    <option value="Ôn thi vào 10">Ôn thi vào 10</option>
+                                    <option value="Ôn thi THPT Quốc Gia">Ôn thi THPT Quốc Gia</option>
+                                    <option value="Ôn thi ĐGNL - HSA">Ôn thi ĐGNL - HSA</option>
+                                    <option value="Ôn thi ĐGTD – TSA">Ôn thi ĐGTD – TSA</option>
+                                </optgroup>
+                            </select>
 
-                        <select id="vid-filter-subject" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Môn học</option>
-                            <option value="Toán">Toán</option>
-                            <option value="Ngữ văn">Ngữ văn</option>
-                            <option value="Tiếng Anh">Tiếng Anh</option>
-                            <option value="Ngoại ngữ">Ngoại ngữ</option>
-                            <option value="Lịch sử">Lịch sử</option>
-                            <option value="Địa lí">Địa lí</option>
-                            <option value="Tin học">Tin học</option>
-                        </select>
+                            <select id="vid-filter-subject" onchange="handleStudentVideoFilterChange()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold"></select>
 
-                        <select id="vid-filter-mode" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Dạng bài</option>
-                            <option value="Đề thi">Đề thi</option>
-                            <option value="Luyện tập">Luyện tập</option>
-                        </select>
+                            <select id="vid-filter-mode" onchange="handleStudentVideoFilterChange()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Dạng bài</option>
+                                <option value="Đề thi">Đề thi</option>
+                                <option value="Luyện tập">Luyện tập</option>
+                            </select>
 
-                        <select id="vid-filter-difficulty" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-                            <option value="">Tất cả Mức độ</option>
-                            <option value="Nhận biết">Nhận biết</option>
-                            <option value="Thông hiểu">Thông hiểu</option>
-                            <option value="Vận dụng">Vận dụng</option>
-                            <option value="Vận dụng cao">Vận dụng cao</option>
-                            <option value="Tổng hợp">Tổng hợp</option>
-                        </select>
+                            <select id="vid-filter-difficulty" onchange="renderStudentVideosSection()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả Mức độ</option>
+                                <option value="Nhận biết">Nhận biết</option>
+                                <option value="Thông hiểu">Thông hiểu</option>
+                                <option value="Vận dụng">Vận dụng</option>
+                                <option value="Vận dụng cao">Vận dụng cao</option>
+                                <option value="Tổng hợp">Tổng hợp</option>
+                            </select>
+                        </div>
+
+                        <div id="vid-hsa-filter-wrap" class="hidden grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <select id="vid-filter-hsa-opt" onchange="handleStudentVideoFilterChange()" class="bg-indigo-50/50 border border-indigo-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả lựa chọn HSA</option>
+                                <option value="Tiếng Anh">Tiếng Anh</option>
+                                <option value="Khoa học">Khoa học</option>
+                            </select>
+                            <select id="vid-filter-hsa-sci" onchange="renderStudentVideosSection()" class="hidden bg-indigo-50/50 border border-indigo-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                                <option value="">Tất cả môn Khoa học (HSA)</option>
+                                <option value="Vật lý">Vật lý</option>
+                                <option value="Hóa học">Hóa học</option>
+                                <option value="Sinh học">Sinh học</option>
+                                <option value="Lịch sử">Lịch sử</option>
+                                <option value="Địa lý">Địa lý</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div id="student-videos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
@@ -477,6 +511,153 @@
         let selectedStudentSubmissionId = null;
 
         // =========================================================================
+        // CẤU TRÚC PHÂN LOẠI MỚI (ĐỒNG BỘ VỚI ADMIN & ADMINSERVER)
+        // =========================================================================
+        const ALL_FILTER_SUBJECTS = [
+            'Toán',
+            'Lí',
+            'Hóa',
+            'Tiếng Anh',
+            'Lịch sử và địa lí',
+            'Địa lí',
+            'Tư duy định lượng (Toán học & Xử lý số liệu)',
+            'Tư duy định tính (Văn học – Ngôn ngữ)',
+            'Khoa học hoặc Tiếng Anh (Tự chọn)',
+            'Tư duy Toán học',
+            'Tư duy Đọc hiểu',
+            'Tư duy Khoa học'
+        ];
+
+        const HSA_FILTER_SUBJECTS = [
+            'Tư duy định lượng (Toán học & Xử lý số liệu)',
+            'Tư duy định tính (Văn học – Ngôn ngữ)',
+            'Khoa học hoặc Tiếng Anh (Tự chọn)'
+        ];
+
+        const TSA_FILTER_SUBJECTS = [
+            'Tư duy Toán học',
+            'Tư duy Đọc hiểu',
+            'Tư duy Khoa học'
+        ];
+
+        function getSubjectsForStudentFilter(gradeVal) {
+            const g = String(gradeVal || '').trim();
+            if (!g) return ALL_FILTER_SUBJECTS;
+            if (g === 'Ôn thi ĐGNL - HSA') return HSA_FILTER_SUBJECTS;
+            if (g === 'Ôn thi ĐGTD – TSA') return TSA_FILTER_SUBJECTS;
+            if (g === 'Ôn thi vào 10') return ['Toán', 'Tiếng Anh'];
+            if (g === 'Ôn thi THPT Quốc Gia') return ['Toán', 'Lí', 'Hóa', 'Tiếng Anh', 'Lịch sử và địa lí', 'Địa lí'];
+            if (['THCS — Lớp 6', 'THCS — Lớp 7', 'Lớp 6', 'Lớp 7'].includes(g)) return ['Toán', 'Lí', 'Tiếng Anh'];
+            if (['THCS — Lớp 8', 'THCS — Lớp 9', 'Lớp 8', 'Lớp 9'].includes(g)) return ['Toán', 'Lí', 'Hóa', 'Tiếng Anh'];
+            if (['THPT — Lớp 10', 'THPT — Lớp 11', 'THPT — Lớp 12', 'Lớp 10', 'Lớp 11', 'Lớp 12'].includes(g)) {
+                return ['Toán', 'Lí', 'Hóa', 'Tiếng Anh', 'Lịch sử và địa lí', 'Địa lí'];
+            }
+            return ALL_FILTER_SUBJECTS;
+        }
+
+        function isNoModeDiffGradeForFilter(gradeVal) {
+            const g = String(gradeVal || '').trim();
+            return g === 'Ôn thi ĐGNL - HSA' || g === 'Ôn thi ĐGTD – TSA';
+        }
+
+        function syncStudentFilterBar({
+            gradeSelect,
+            subjectSelect,
+            modeSelect,
+            diffSelect,
+            hsaWrap,
+            hsaOptSelect,
+            hsaSciSelect,
+            defaultSubjectLabel
+        }) {
+            if (!gradeSelect || !subjectSelect) return;
+            const gradeVal = gradeSelect.value;
+            const subjects = getSubjectsForStudentFilter(gradeVal);
+            const curSubj = subjectSelect.value;
+
+            subjectSelect.innerHTML =
+                `<option value="">${escapeHtml(defaultSubjectLabel)}</option>` +
+                subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+            subjectSelect.value = subjects.includes(curSubj) ? curSubj : '';
+
+            const noModeDiff = isNoModeDiffGradeForFilter(gradeVal);
+            if (modeSelect) {
+                modeSelect.classList.toggle('hidden', noModeDiff);
+                if (noModeDiff) modeSelect.value = '';
+            }
+            if (diffSelect) {
+                const hideDiff = noModeDiff || (modeSelect && modeSelect.value && modeSelect.value !== 'Đề thi');
+                diffSelect.classList.toggle('hidden', Boolean(hideDiff));
+                if (hideDiff) diffSelect.value = '';
+            }
+
+            const showHsa = gradeVal === 'Ôn thi ĐGNL - HSA' && subjectSelect.value === 'Khoa học hoặc Tiếng Anh (Tự chọn)';
+            if (hsaWrap) {
+                hsaWrap.classList.toggle('hidden', !showHsa);
+                hsaWrap.classList.toggle('grid', showHsa);
+            }
+            if (!showHsa && hsaOptSelect) hsaOptSelect.value = '';
+
+            const showHsaSci = showHsa && hsaOptSelect?.value === 'Khoa học';
+            if (hsaSciSelect) {
+                hsaSciSelect.classList.toggle('hidden', !showHsaSci);
+                if (!showHsaSci) hsaSciSelect.value = '';
+            }
+        }
+
+        function handleStudentLobbyFilterChange() {
+            syncStudentFilterBar({
+                gradeSelect: document.getElementById('stu-filter-level'),
+                subjectSelect: document.getElementById('stu-filter-subject'),
+                modeSelect: document.getElementById('stu-filter-mode'),
+                diffSelect: document.getElementById('stu-filter-difficulty'),
+                hsaWrap: document.getElementById('stu-hsa-filter-wrap'),
+                hsaOptSelect: document.getElementById('stu-filter-hsa-opt'),
+                hsaSciSelect: document.getElementById('stu-filter-hsa-sci'),
+                defaultSubjectLabel: 'Tất cả Môn học'
+            });
+            renderStudentExamsLobby();
+        }
+
+        function handleStudentVideoFilterChange() {
+            syncStudentFilterBar({
+                gradeSelect: document.getElementById('vid-filter-grade'),
+                subjectSelect: document.getElementById('vid-filter-subject'),
+                modeSelect: document.getElementById('vid-filter-mode'),
+                diffSelect: document.getElementById('vid-filter-difficulty'),
+                hsaWrap: document.getElementById('vid-hsa-filter-wrap'),
+                hsaOptSelect: document.getElementById('vid-filter-hsa-opt'),
+                hsaSciSelect: document.getElementById('vid-filter-hsa-sci'),
+                defaultSubjectLabel: 'Tất cả Môn học'
+            });
+            renderStudentVideosSection();
+        }
+
+        function matchesCategoryFilter(item, { grade, subject, mode, difficulty, hsaOpt, hsaSci }) {
+            if (grade) {
+                const itemGrade = String(item?.grade || item?.level || '').trim();
+                const itemGroup = String(item?.levelGroup || '').trim();
+                if (itemGrade !== grade && itemGroup !== grade) return false;
+            }
+            if (subject) {
+                if (String(item?.subject || '').trim() !== subject) return false;
+            }
+            if (mode) {
+                if (String(item?.examMode || item?.mode || '').trim() !== mode) return false;
+            }
+            if (difficulty) {
+                if (String(item?.difficulty || '').trim() !== difficulty) return false;
+            }
+            if (hsaOpt) {
+                if (String(item?.hsaOption || '').trim() !== hsaOpt) return false;
+            }
+            if (hsaSci) {
+                if (String(item?.hsaScience || '').trim() !== hsaSci) return false;
+            }
+            return true;
+        }
+
+        // =========================================================================
         // VIDEO DẠY HỌC (ĐÚNG PHẠM VI: KHÁCH CHỈ NHẬN VIDEO ADMINSERVER; HS ĐĂNG NHẬP CHỈ NHẬN VIDEO CỦA ĐÚNG ADMIN QUẢN LÝ)
         // =========================================================================
         function extractYouTubeEmbedUrl(url) {
@@ -500,15 +681,19 @@
         }
 
         function formatStudentVideoCategory(vid) {
+            const g = String(vid?.grade || vid?.level || vid?.levelGroup || '').trim();
+            const s = String(vid?.subject || '').trim();
             const parts = [];
-            if (vid?.levelGroup && vid?.grade && vid.levelGroup !== vid.grade) {
-                parts.push(`${vid.levelGroup} - ${vid.grade}`);
-            } else if (vid?.grade || vid?.levelGroup) {
-                parts.push(vid.grade || vid.levelGroup);
+            if (g) parts.push(g);
+            if (s) parts.push(s);
+            if (g === 'Ôn thi ĐGNL - HSA' && s === 'Khoa học hoặc Tiếng Anh (Tự chọn)') {
+                if (vid?.hsaOption) parts.push(vid.hsaOption);
+                if (vid?.hsaScience) parts.push(vid.hsaScience);
+            } else if (!isNoModeDiffGradeForFilter(g)) {
+                const m = String(vid?.examMode || vid?.mode || '').trim();
+                if (m) parts.push(m);
+                if (m === 'Đề thi' && vid?.difficulty) parts.push(vid.difficulty);
             }
-            if (vid?.subject) parts.push(vid.subject);
-            if (vid?.examMode) parts.push(vid.examMode);
-            if (vid?.examMode === 'Đề thi' && vid?.difficulty) parts.push(vid.difficulty);
             return parts.join(' • ');
         }
 
@@ -544,17 +729,22 @@
             const fSubject = document.getElementById('vid-filter-subject')?.value || '';
             const fMode = document.getElementById('vid-filter-mode')?.value || '';
             const fDiff = document.getElementById('vid-filter-difficulty')?.value || '';
+            const fHsaOpt = document.getElementById('vid-filter-hsa-opt')?.value || '';
+            const fHsaSci = document.getElementById('vid-filter-hsa-sci')?.value || '';
 
             const filtered = scopedVideos.filter(vid => {
                 if (kw) {
-                    const hay = `${vid.title || ''} ${vid.description || ''} ${vid.subject || ''} ${vid.grade || ''}`.toLowerCase();
+                    const hay = `${vid.title || ''} ${vid.description || ''} ${vid.subject || ''} ${vid.grade || ''} ${vid.hsaOption || ''} ${vid.hsaScience || ''}`.toLowerCase();
                     if (!hay.includes(kw)) return false;
                 }
-                if (fGrade && (vid.grade || '') !== fGrade && (vid.levelGroup || '') !== fGrade) return false;
-                if (fSubject && (vid.subject || '') !== fSubject) return false;
-                if (fMode && (vid.examMode || '') !== fMode) return false;
-                if (fDiff && (vid.difficulty || '') !== fDiff) return false;
-                return true;
+                return matchesCategoryFilter(vid, {
+                    grade: fGrade,
+                    subject: fSubject,
+                    mode: fMode,
+                    difficulty: fDiff,
+                    hsaOpt: fHsaOpt,
+                    hsaSci: fHsaSci
+                });
             });
 
             if (filtered.length === 0) {
@@ -1268,14 +1458,19 @@
             const fSubject = document.getElementById('stu-filter-subject')?.value || '';
             const fMode = document.getElementById('stu-filter-mode')?.value || '';
             const fDiff = document.getElementById('stu-filter-difficulty')?.value || '';
+            const fHsaOpt = document.getElementById('stu-filter-hsa-opt')?.value || '';
+            const fHsaSci = document.getElementById('stu-filter-hsa-sci')?.value || '';
 
             const list = cachedStudentExams.filter(ex => {
                 if (kw && !String(ex.title || '').toLowerCase().includes(kw)) return false;
-                if (fLevel && (ex.level || '') !== fLevel) return false;
-                if (fSubject && (ex.subject || '') !== fSubject) return false;
-                if (fMode && (ex.mode || ex.examMode || '') !== fMode) return false;
-                if (fDiff && (ex.difficulty || '') !== fDiff) return false;
-                return true;
+                return matchesCategoryFilter(ex, {
+                    grade: fLevel,
+                    subject: fSubject,
+                    mode: fMode,
+                    difficulty: fDiff,
+                    hsaOpt: fHsaOpt,
+                    hsaSci: fHsaSci
+                });
             });
 
             if (list.length === 0) {
@@ -1294,6 +1489,20 @@
             grid.innerHTML = list.map(ex => {
                 const st = getExamAccessState(ex, now);
                 const firstImg = Array.isArray(ex.pages) && ex.pages[0]?.dataUrl ? ex.pages[0].dataUrl : '';
+                const g = String(ex.level || ex.grade || '').trim();
+                const s = String(ex.subject || '').trim();
+                const tags = [];
+                if (g) tags.push(g);
+                if (s) tags.push(s);
+                if (g === 'Ôn thi ĐGNL - HSA' && s === 'Khoa học hoặc Tiếng Anh (Tự chọn)') {
+                    if (ex.hsaOption) tags.push(ex.hsaOption);
+                    if (ex.hsaScience) tags.push(ex.hsaScience);
+                } else if (!isNoModeDiffGradeForFilter(g)) {
+                    const m = String(ex.mode || ex.examMode || '').trim();
+                    if (m) tags.push(m);
+                    if (m === 'Đề thi' && ex.difficulty) tags.push(ex.difficulty);
+                }
+
                 return `
                     <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
                         <div>
@@ -1306,7 +1515,8 @@
                             </div>
                             <div class="p-4">
                                 <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${escapeHtml(ex.title)}</h3>
-                                <p class="text-xs text-slate-500 mt-1">${ex.questions?.length || 0} câu • ${ex.durationMinutes || 45} phút</p>
+                                ${tags.length ? `<div class="flex flex-wrap gap-1 mt-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+                                <p class="text-xs text-slate-500 mt-1.5">${ex.questions?.length || 0} câu • ${ex.durationMinutes || 45} phút</p>
                             </div>
                         </div>
                         <div class="px-4 pb-4">
@@ -1737,6 +1947,8 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
+            handleStudentLobbyFilterChange();
+            handleStudentVideoFilterChange();
             attachStudentRealtimeListeners();
             const loggedIn = await checkStudentAuthOnLoad();
             if (loggedIn) {
