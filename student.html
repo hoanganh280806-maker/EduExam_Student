@@ -1397,14 +1397,25 @@
             }
         }
 
+        function updateRoomProgressText() {
+            const prog = document.getElementById('room-progress-text');
+            if (!prog || !activeExam) return;
+            const units = getGradableUnitsForExam(activeExam);
+            const answered = units.filter(u => hasAnsweredValue(activeAnswers[u.answerKey])).length;
+            prog.textContent = `Đã trả lời: ${answered} / ${units.length} mục`;
+        }
+
         function renderExamAnswerSheet() {
             const sheet = document.getElementById('room-answer-sheet');
             if (!sheet || !activeExam) return;
+
+            const activeEl = document.activeElement;
+            const focusedShortKey = (activeEl && activeEl.dataset && activeEl.dataset.shortAnsKey)
+                ? activeEl.dataset.shortAnsKey
+                : null;
+
             const questions = Array.isArray(activeExam.questions) ? activeExam.questions : [];
-            const units = getGradableUnitsForExam(activeExam);
-            const answered = units.filter(u => hasAnsweredValue(activeAnswers[u.answerKey])).length;
-            const prog = document.getElementById('room-progress-text');
-            if (prog) prog.textContent = `Đã trả lời: ${answered} / ${units.length} mục`;
+            updateRoomProgressText();
 
             sheet.innerHTML = questions.map((q, qIdx) => {
                 const qNum = q?.number ?? (qIdx + 1);
@@ -1435,8 +1446,8 @@
                     const curVal = activeAnswers[ansKey] || '';
                     return `
                         <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-slate-900">Câu ${qNum}</span>
-                            <input type="text" value="${escapeHtml(curVal)}" oninput="selectStudentAnswer('${ansKey}', this.value)" placeholder="Nhập đáp án..." class="w-36 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold">
+                            <label for="short-ans-${ansKey}" class="text-xs font-bold text-slate-900">Câu ${qNum}</label>
+                            <input id="short-ans-${ansKey}" data-short-ans-key="${ansKey}" type="text" value="${escapeHtml(curVal)}" oninput="handleShortAnswerInput('${ansKey}', this.value)" placeholder="Nhập đáp án..." class="w-36 bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none">
                         </div>
                     `;
                 }
@@ -1453,6 +1464,23 @@
                     </div>
                 `;
             }).join('');
+
+            if (focusedShortKey) {
+                const targetInp = document.getElementById(`short-ans-${focusedShortKey}`);
+                if (targetInp && document.activeElement !== targetInp) {
+                    targetInp.focus();
+                    const len = targetInp.value.length;
+                    targetInp.setSelectionRange(len, len);
+                }
+            }
+        }
+
+        function handleShortAnswerInput(key, val) {
+            activeAnswers[key] = val;
+            updateRoomProgressText();
+            if (!isGuestSkipSession && !currentStudentSession?.isGuest && currentStudentSession?.user && currentStudentSessionId) {
+                writeStudentHeartbeatOnce(true);
+            }
         }
 
         function selectStudentAnswer(key, val) {
