@@ -18,6 +18,8 @@
             this.roomData = null;
             this.localAnswers = {};
             this.localFinished = false;
+            this.activePageIdx = 0;
+            this.activeZoom = 1.0;
             this.timerInterval = null;
             this.syncDebounceTimer = null;
             this.isMounted = false;
@@ -44,6 +46,8 @@
             this.roomData = null;
             this.localAnswers = {};
             this.localFinished = false;
+            this.activePageIdx = 0;
+            this.activeZoom = 1.0;
             if (this.container) {
                 this.container.innerHTML = '';
             }
@@ -72,34 +76,68 @@
         }
 
         escapeHtml(str) {
-            return String(str || '')
+            return String(str ?? '')
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        hasAnsweredValue(val) {
+            return String(val ?? '').trim() !== '';
+        }
+
+        // Đồng bộ danh sách mục chấm điểm (bao gồm từng ý a, b, c, d của câu Đúng/Sai)
+        getGradableUnits(questions) {
+            const list = Array.isArray(questions) ? questions : [];
+            const units = [];
+            list.forEach((q, qIdx) => {
+                const qNum = q?.number ?? (qIdx + 1);
+                if (q?.type === 'tf' && Array.isArray(q.statements) && q.statements.length > 0) {
+                    q.statements.forEach((st, sIdx) => {
+                        const keySuffix = st?.key || String.fromCharCode(97 + sIdx);
+                        units.push({
+                            answerKey: `${qNum}_${keySuffix}`,
+                            number: qNum,
+                            type: 'tf',
+                            statementLabel: st?.label || `Ý ${keySuffix})`,
+                            correctAnswer: st?.correctAnswer || 'Đúng'
+                        });
+                    });
+                } else {
+                    units.push({
+                        answerKey: `${qNum}`,
+                        number: qNum,
+                        type: q?.type === 'short' ? 'short' : 'mcq',
+                        statementLabel: '',
+                        correctAnswer: q?.correctAnswer || ''
+                    });
+                }
+            });
+            return units;
         }
 
         renderShell() {
             this.container.innerHTML = `
                 <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-                    <!-- Top Bar giao diện thực chiến riêng biệt -->
                     <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
                         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 flex items-center justify-center font-extrabold shadow-lg">
+                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 flex items-center justify-center font-extrabold shadow-lg shrink-0">
                                     ⚔️
                                 </div>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
                                         <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white truncate">THỰC CHIẾN PHÒNG THI</h1>
-                                        <span id="arena-room-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40"></span>
+                                        <span id="arena-room-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0"></span>
                                     </div>
                                     <p class="text-xs text-slate-400 truncate">Thi đấu cùng đề • Cập nhật điểm & xếp hạng trực tiếp</p>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-3">
-                                <div id="arena-clock-box" class="hidden px-3.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-right">
+                            <div class="flex items-center gap-2.5 shrink-0">
+                                <div id="arena-clock-box" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-right">
                                     <div class="text-[10px] uppercase font-bold text-slate-400">Thời gian</div>
                                     <div id="arena-countdown-text" class="text-sm font-mono font-extrabold text-amber-400">--:--</div>
                                 </div>
@@ -110,9 +148,8 @@
                         </div>
                     </header>
 
-                    <!-- Body -->
                     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-                        <!-- Màn hình Tạo / Vào phòng -->
+                        <!-- Lobby -->
                         <div id="arena-lobby-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                             <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
                                 <div>
@@ -121,7 +158,7 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Đề thi đã xuất bản</label>
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Đề thi khả dụng</label>
                                     <select id="arena-exam-select" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm font-semibold text-white focus:outline-none"></select>
                                 </div>
 
@@ -145,44 +182,76 @@
                                     </button>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-400 leading-relaxed">
-                                    Mẹo: Gửi mã phòng cho bạn bè để cùng vào làm chung 1 đề. Điểm và tiến độ làm bài sẽ tự cập nhật lên bảng xếp hạng thời gian thực.
+                                    Gửi mã phòng cho bạn bè để cùng thi chung 1 đề. Ảnh đề thi, phiếu đáp án và bảng xếp hạng sẽ tự động đồng bộ.
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Màn hình Phòng thi đấu + Bảng xếp hạng -->
-                        <div id="arena-battle-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                            <!-- Khu vực làm bài bên trái -->
-                            <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-                                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-                                    <div>
-                                        <div id="arena-battle-exam-title" class="text-lg font-extrabold text-white">Tên đề thi</div>
-                                        <div id="arena-battle-status-text" class="text-xs text-slate-400 mt-0.5">Trạng thái phòng</div>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" id="arena-start-battle-btn" class="hidden px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
-                                            Bắt đầu thi đấu
-                                        </button>
-                                        <button type="button" id="arena-submit-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
-                                            Nộp bài & Chốt điểm
-                                        </button>
-                                    </div>
+                        <!-- Màn hình phòng thi đấu: Trái (Ảnh đề thi) | Giữa (Phiếu trả lời) | Phải (Bảng xếp hạng) -->
+                        <div id="arena-battle-view" class="hidden space-y-4">
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div id="arena-battle-exam-title" class="text-base sm:text-lg font-extrabold text-white truncate">Tên đề thi</div>
+                                    <div id="arena-battle-status-text" class="text-xs text-slate-400 mt-0.5">Trạng thái phòng</div>
                                 </div>
-
-                                <div id="arena-questions-list" class="space-y-3 max-h-[620px] overflow-y-auto pr-1"></div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button type="button" id="arena-start-battle-btn" class="hidden px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+                                        Bắt đầu thi đấu
+                                    </button>
+                                    <button type="button" id="arena-submit-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+                                        Nộp bài & Chốt điểm
+                                    </button>
+                                </div>
                             </div>
 
-                            <!-- Bảng xếp hạng trực tiếp bên phải -->
-                            <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 lg:sticky lg:top-20">
-                                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                                    <div>
-                                        <h3 class="text-base font-extrabold text-white">🏆 Bảng xếp hạng phòng thi</h3>
-                                        <p class="text-xs text-slate-400">Ưu tiên Điểm cao → Hoàn thành sớm / Tiến độ cao</p>
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                                <!-- Cột 1 (5/12): Trình xem ảnh trang đề thi -->
+                                <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                                        <div class="flex items-center gap-1.5">
+                                            <button type="button" id="arena-prev-page-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">
+                                                ← Trước
+                                            </button>
+                                            <span id="arena-page-indicator" class="text-xs font-mono font-bold text-amber-300 px-2">Trang 1 / 1</span>
+                                            <button type="button" id="arena-next-page-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">
+                                                Sau →
+                                            </button>
+                                        </div>
+
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" id="arena-zoom-out-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-slate-200">-</button>
+                                            <span id="arena-zoom-label" class="text-xs font-mono text-slate-300 w-11 text-center">100%</span>
+                                            <button type="button" id="arena-zoom-in-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-slate-200">+</button>
+                                        </div>
                                     </div>
-                                    <span id="arena-participant-count" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-amber-300">0 thí sinh</span>
+
+                                    <div id="arena-page-viewer" class="bg-slate-950 rounded-xl border border-slate-800 min-h-[460px] max-h-[72vh] overflow-auto p-3 flex justify-center items-start"></div>
                                 </div>
 
-                                <div id="arena-leaderboard-list" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
+                                <!-- Cột 2 (4/12): Phiếu trả lời đồng nhất -->
+                                <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                                    <div class="pb-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+                                        <div>
+                                            <h3 class="text-sm font-extrabold text-white">Phiếu Trả Lời</h3>
+                                            <p id="arena-progress-summary" class="text-[11px] text-slate-400">Đã trả lời: 0 / 0 mục</p>
+                                        </div>
+                                    </div>
+
+                                    <div id="arena-questions-list" class="space-y-2.5 max-h-[68vh] overflow-y-auto pr-1"></div>
+                                </div>
+
+                                <!-- Cột 3 (3/12): Bảng xếp hạng trực tiếp -->
+                                <div class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 lg:sticky lg:top-20">
+                                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                                        <div>
+                                            <h3 class="text-sm font-extrabold text-white">🏆 Xếp hạng</h3>
+                                            <p class="text-[11px] text-slate-400">Điểm → Tiến độ / Thời gian</p>
+                                        </div>
+                                        <span id="arena-participant-count" class="px-2 py-0.5 rounded-lg bg-slate-800 text-[11px] font-bold text-amber-300">0</span>
+                                    </div>
+
+                                    <div id="arena-leaderboard-list" class="space-y-2 max-h-[64vh] overflow-y-auto pr-1"></div>
+                                </div>
                             </div>
                         </div>
                     </main>
@@ -204,6 +273,45 @@
             });
             this.container.querySelector('#arena-start-battle-btn')?.addEventListener('click', () => this.startBattle());
             this.container.querySelector('#arena-submit-btn')?.addEventListener('click', () => this.finishAndSubmit(true));
+
+            this.container.querySelector('#arena-prev-page-btn')?.addEventListener('click', () => this.changePage(-1));
+            this.container.querySelector('#arena-next-page-btn')?.addEventListener('click', () => this.changePage(1));
+            this.container.querySelector('#arena-zoom-out-btn')?.addEventListener('click', () => this.adjustZoom(-0.15));
+            this.container.querySelector('#arena-zoom-in-btn')?.addEventListener('click', () => this.adjustZoom(0.15));
+        }
+
+        changePage(delta) {
+            const pages = Array.isArray(this.roomData?.pages) ? this.roomData.pages : [];
+            if (!pages.length) return;
+            const next = this.activePageIdx + delta;
+            if (next >= 0 && next < pages.length) {
+                this.activePageIdx = next;
+                this.renderPageViewer();
+            }
+        }
+
+        adjustZoom(delta) {
+            this.activeZoom = Math.min(2.0, Math.max(0.6, Number((this.activeZoom + delta).toFixed(2))));
+            const lbl = this.container?.querySelector('#arena-zoom-label');
+            if (lbl) lbl.textContent = `${Math.round(this.activeZoom * 100)}%`;
+            this.renderPageViewer();
+        }
+
+        renderPageViewer() {
+            const pages = Array.isArray(this.roomData?.pages) ? this.roomData.pages : [];
+            const ind = this.container?.querySelector('#arena-page-indicator');
+            const viewer = this.container?.querySelector('#arena-page-viewer');
+            if (!pages.length) {
+                if (ind) ind.textContent = '0 / 0';
+                if (viewer) viewer.innerHTML = `<div class="py-20 text-center text-xs text-slate-400">Đề thi này không có ảnh trang đề.</div>`;
+                return;
+            }
+            if (this.activePageIdx >= pages.length) this.activePageIdx = 0;
+            if (ind) ind.textContent = `Trang ${this.activePageIdx + 1} / ${pages.length}`;
+            const cur = pages[this.activePageIdx];
+            if (viewer && cur?.dataUrl) {
+                viewer.innerHTML = `<img src="${cur.dataUrl}" alt="Trang ${this.activePageIdx + 1}" style="width:${Math.round(this.activeZoom * 100)}%" class="h-auto rounded-lg shadow bg-white select-none">`;
+            }
         }
 
         refreshExamSelect() {
@@ -215,16 +323,17 @@
                 return;
             }
             select.innerHTML = exams.map(ex => {
-                const qLen = Array.isArray(ex.questions) ? ex.questions.length : 0;
+                const unitCount = this.getGradableUnits(ex.questions).length;
+                const pageCount = Array.isArray(ex.pages) ? ex.pages.length : 0;
                 const dur = parseInt(ex.durationMinutes, 10) || 45;
-                return `<option value="${this.escapeHtml(ex.id)}">${this.escapeHtml(ex.title)} (${qLen} câu • ${dur} phút)</option>`;
+                return `<option value="${this.escapeHtml(ex.id)}">${this.escapeHtml(ex.title)} (${unitCount} mục • ${pageCount} trang • ${dur}p)</option>`;
             }).join('');
         }
 
         async createRoom() {
             if (!this.rtdb) return this.onNotify('Chưa kết nối Firebase Realtime Database!');
             const stu = this.getStudentSession();
-            if (!stu) return this.onNotify('Vui lòng đăng nhập học sinh trước khi tạo phòng!');
+            if (!stu) return this.onNotify('Vui lòng đăng nhập học sinh hoặc vào chế độ khách trước!');
 
             const select = this.container.querySelector('#arena-exam-select');
             const examId = select?.value;
@@ -236,6 +345,7 @@
             const nowTs = this.getServerNow();
             const durationMinutes = Math.max(1, parseInt(exam.durationMinutes, 10) || 45);
             const cleanQuestions = Array.isArray(exam.questions) ? exam.questions : [];
+            const cleanPages = Array.isArray(exam.pages) ? exam.pages : [];
 
             const roomPayload = {
                 roomCode,
@@ -248,6 +358,7 @@
                 createdAtTs: nowTs,
                 startedAtTs: null,
                 endsAtTs: null,
+                pages: cleanPages,
                 questions: cleanQuestions,
                 participants: {}
             };
@@ -265,7 +376,7 @@
         async joinRoom(rawCode) {
             if (!this.rtdb) return;
             const stu = this.getStudentSession();
-            if (!stu) return this.onNotify('Vui lòng đăng nhập học sinh trước khi vào phòng!');
+            if (!stu) return this.onNotify('Vui lòng đăng nhập học sinh hoặc vào chế độ khách trước!');
 
             const code = String(rawCode || '').trim().toUpperCase();
             if (!code) return this.onNotify('Vui lòng nhập mã phòng!');
@@ -279,10 +390,12 @@
             this.currentRoomCode = code;
             this.localAnswers = {};
             this.localFinished = false;
+            this.activePageIdx = 0;
+            this.activeZoom = 1.0;
 
             const stuKey = this.getStudentKey(stu);
             const nowTs = this.getServerNow();
-            const totalQ = Array.isArray(snap.val()?.questions) ? snap.val().questions.length : 0;
+            const totalUnits = this.getGradableUnits(snap.val()?.questions).length;
 
             await this.rtdb.ref(`${ARENA_ROOT_PATH}/${code}/participants/${stuKey}`).set({
                 studentKey: stuKey,
@@ -291,7 +404,7 @@
                 score: 0,
                 correctCount: 0,
                 answeredCount: 0,
-                totalQuestions: totalQ,
+                totalQuestions: totalUnits,
                 progressPct: 0,
                 finished: false,
                 submittedAtTs: null,
@@ -348,25 +461,20 @@
         }
 
         calculateCurrentStats() {
-            const questions = Array.isArray(this.roomData?.questions) ? this.roomData.questions : [];
-            const total = questions.length;
+            const units = this.getGradableUnits(this.roomData?.questions);
+            const total = units.length;
             let answeredCount = 0;
             let correctCount = 0;
 
-            questions.forEach((q, idx) => {
-                const key = String(q.number || idx + 1);
-                const chosen = this.localAnswers[key];
-                if (chosen !== undefined && chosen !== null && String(chosen).trim() !== '') {
+            units.forEach((u) => {
+                const chosen = this.localAnswers[u.answerKey];
+                if (this.hasAnsweredValue(chosen)) {
                     answeredCount++;
                 }
-                if (q.type === 'short') {
-                    const a = String(chosen || '').trim().toLowerCase();
-                    const b = String(q.correctAnswer || '').trim().toLowerCase();
-                    if (a && b && a === b) correctCount++;
-                } else {
-                    if (chosen && q.correctAnswer && String(chosen).toUpperCase() === String(q.correctAnswer).toUpperCase()) {
-                        correctCount++;
-                    }
+                const a = String(chosen || '').trim().toLowerCase();
+                const b = String(u.correctAnswer || '').trim().toLowerCase();
+                if (a && b && a === b) {
+                    correctCount++;
                 }
             });
 
@@ -375,14 +483,22 @@
             return { score, correctCount, answeredCount, totalQuestions: total, progressPct };
         }
 
-        onSelectAnswer(qKey, value) {
+        onSelectAnswer(ansKey, value, rerender = true) {
             if (this.localFinished) return;
-            if (this.roomData?.status === 'waiting') {
-                this.onNotify('Phòng đang chờ bắt đầu, bạn có thể xem câu hỏi hoặc bấm Bắt đầu thi đấu.');
+            this.localAnswers[ansKey] = value;
+            this.updateProgressSummary();
+            if (rerender) {
+                this.renderQuestions();
             }
-            this.localAnswers[qKey] = value;
-            this.renderQuestions();
             this.scheduleParticipantSync();
+        }
+
+        updateProgressSummary() {
+            const el = this.container?.querySelector('#arena-progress-summary');
+            if (!el || !this.roomData) return;
+            const units = this.getGradableUnits(this.roomData.questions);
+            const answered = units.filter(u => this.hasAnsweredValue(this.localAnswers[u.answerKey])).length;
+            el.textContent = `Đã trả lời: ${answered} / ${units.length} mục`;
         }
 
         scheduleParticipantSync() {
@@ -453,6 +569,7 @@
                 }
             }
 
+            this.renderPageViewer();
             this.renderQuestions();
             this.renderLeaderboard();
             this.updateCountdownText();
@@ -461,36 +578,71 @@
         renderQuestions() {
             const listEl = this.container?.querySelector('#arena-questions-list');
             if (!listEl || !this.roomData) return;
+
+            const activeEl = document.activeElement;
+            const focusedShortKey = (activeEl && activeEl.dataset && activeEl.dataset.shortAnsKey)
+                ? activeEl.dataset.shortAnsKey
+                : null;
+
             const questions = Array.isArray(this.roomData.questions) ? this.roomData.questions : [];
             const locked = this.localFinished || this.roomData.status === 'finished';
+            this.updateProgressSummary();
 
             if (questions.length === 0) {
-                listEl.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">Đề thi chưa có câu hỏi.</div>`;
+                listEl.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">Đề thi chưa có cấu trúc câu hỏi.</div>`;
                 return;
             }
 
-            listEl.innerHTML = questions.map((q, idx) => {
-                const qNum = q.number || (idx + 1);
-                const qKey = String(qNum);
-                const chosen = this.localAnswers[qKey] || '';
+            listEl.innerHTML = questions.map((q, qIdx) => {
+                const qNum = q?.number ?? (qIdx + 1);
 
-                if (q.type === 'short') {
+                // Câu Đúng / Sai có nhiều ý a, b, c, d giống phòng thi trực tuyến
+                if (q?.type === 'tf' && Array.isArray(q.statements) && q.statements.length > 0) {
                     return `
-                        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                            <div class="text-xs font-extrabold text-amber-400">Câu ${qNum} (Trả lời ngắn)</div>
-                            <input type="text" ${locked ? 'disabled' : ''} value="${this.escapeHtml(chosen)}" data-qkey="${qKey}" class="arena-short-input w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" placeholder="Nhập đáp án...">
+                        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                            <div class="text-xs font-extrabold text-amber-400">Câu ${qNum} (Đúng / Sai)</div>
+                            ${q.statements.map((st, sIdx) => {
+                                const k = st?.key || String.fromCharCode(97 + sIdx);
+                                const ansKey = `${qNum}_${k}`;
+                                const chosen = this.localAnswers[ansKey] || '';
+                                return `
+                                    <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs">
+                                        <span class="font-semibold text-slate-200">${this.escapeHtml(st?.label || `Ý ${k})`)}</span>
+                                        <div class="flex gap-1.5 shrink-0">
+                                            ${['Đúng', 'Sai'].map(ch => {
+                                                const active = chosen === ch;
+                                                return `<button type="button" ${locked ? 'disabled' : ''} data-anskey="${ansKey}" data-val="${ch}" class="arena-opt-btn px-2.5 py-1 rounded text-xs font-extrabold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'}">${ch}</button>`;
+                                            }).join('')}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
                         </div>
                     `;
                 }
 
-                const options = q.type === 'tf' ? ['Đúng', 'Sai'] : ['A', 'B', 'C', 'D'];
+                // Câu trả lời ngắn
+                if (q?.type === 'short') {
+                    const ansKey = `${qNum}`;
+                    const chosen = this.localAnswers[ansKey] || '';
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                            <label for="arena-short-${ansKey}" class="text-xs font-extrabold text-slate-200">Câu ${qNum}</label>
+                            <input id="arena-short-${ansKey}" data-short-ans-key="${ansKey}" type="text" ${locked ? 'disabled' : ''} value="${this.escapeHtml(chosen)}" class="arena-short-input w-36 bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none" placeholder="Nhập đáp án...">
+                        </div>
+                    `;
+                }
+
+                // Câu trắc nghiệm A, B, C, D
+                const ansKey = `${qNum}`;
+                const chosen = this.localAnswers[ansKey] || '';
                 return `
-                    <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                        <div class="text-xs font-extrabold text-slate-200">Câu ${qNum}</div>
-                        <div class="flex items-center gap-1.5">
-                            ${options.map(opt => {
-                                const active = String(chosen).toUpperCase() === opt.toUpperCase();
-                                return `<button type="button" ${locked ? 'disabled' : ''} data-qkey="${qKey}" data-val="${opt}" class="arena-opt-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">${opt}</button>`;
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-slate-200">Câu ${qNum}</span>
+                        <div class="flex gap-1.5 shrink-0">
+                            ${['A', 'B', 'C', 'D'].map(opt => {
+                                const active = String(chosen).toUpperCase() === opt;
+                                return `<button type="button" ${locked ? 'disabled' : ''} data-anskey="${ansKey}" data-val="${opt}" class="arena-opt-btn w-8 h-8 rounded-lg text-xs font-extrabold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">${opt}</button>`;
                             }).join('')}
                         </div>
                     </div>
@@ -499,15 +651,24 @@
 
             listEl.querySelectorAll('.arena-opt-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    this.onSelectAnswer(btn.dataset.qkey, btn.dataset.val);
+                    this.onSelectAnswer(btn.dataset.anskey, btn.dataset.val, true);
                 });
             });
 
             listEl.querySelectorAll('.arena-short-input').forEach(inp => {
                 inp.addEventListener('input', (e) => {
-                    this.onSelectAnswer(e.target.dataset.qkey, e.target.value);
+                    this.onSelectAnswer(e.target.dataset.shortAnsKey, e.target.value, false);
                 });
             });
+
+            if (focusedShortKey) {
+                const targetInp = this.container.querySelector(`#arena-short-${focusedShortKey}`);
+                if (targetInp && document.activeElement !== targetInp) {
+                    targetInp.focus();
+                    const len = targetInp.value.length;
+                    targetInp.setSelectionRange(len, len);
+                }
+            }
         }
 
         renderLeaderboard() {
@@ -542,21 +703,21 @@
                 const isMe = p.studentKey === myKey;
                 const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `#${rank}`));
                 return `
-                    <div class="p-3.5 rounded-xl border ${isMe ? 'border-amber-400/70 bg-amber-500/10' : 'border-slate-800 bg-slate-950/80'} flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-extrabold text-amber-300 shrink-0">${medal}</div>
+                    <div class="p-3 rounded-xl border ${isMe ? 'border-amber-400/70 bg-amber-500/10' : 'border-slate-800 bg-slate-950/80'} flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-extrabold text-amber-300 shrink-0">${medal}</div>
                             <div class="min-w-0">
-                                <div class="text-sm font-bold text-white truncate">
+                                <div class="text-xs font-bold text-white truncate">
                                     ${this.escapeHtml(p.studentName || 'Thí sinh')}
                                     ${isMe ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold">BẠN</span>' : ''}
                                 </div>
-                                <div class="text-[11px] text-slate-400">
-                                    ${p.finished ? '✅ Đã nộp bài' : `Đang làm: ${p.answeredCount || 0}/${p.totalQuestions || 0} câu (${p.progressPct || 0}%)`}
+                                <div class="text-[11px] text-slate-400 truncate">
+                                    ${p.finished ? '✅ Đã nộp bài' : `${p.answeredCount || 0}/${p.totalQuestions || 0} mục (${p.progressPct || 0}%)`}
                                 </div>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
-                            <div class="text-base font-mono font-extrabold text-emerald-400">${Number(p.score || 0).toFixed(2)}</div>
+                            <div class="text-sm font-mono font-extrabold text-emerald-400">${Number(p.score || 0).toFixed(2)}</div>
                             <div class="text-[10px] text-slate-500">điểm</div>
                         </div>
                     </div>
