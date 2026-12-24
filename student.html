@@ -749,7 +749,7 @@
         let isSubmittingExam = false;
         let selectedStudentSubmissionId = null;
 
-        // Hook kết nối 2 file module Sổ tay câu sai (UI + Logic)
+        // Hook kết nối 2 file module Sổ tay câu sai (UI + Logic) — tự mở studio riêng biệt
         function initWrongNotebookModule() {
             if (!window.WrongNotebookLogic) return;
             window.WrongNotebookLogic.init({
@@ -758,7 +758,16 @@
                 isGuest: () => Boolean(isGuestSkipSession || currentStudentSession?.isGuest),
                 encodeStudentKey: encodeStudentSessionKey,
                 getExams: () => cachedStudentExams,
-                onNotify: (msg) => showToast(msg, 'info')
+                onNotify: (msg) => showToast(msg, 'info'),
+                onBeforeOpen: () => {
+                    document.getElementById('student-main-content')?.classList.add('hidden');
+                },
+                onAfterClose: () => {
+                    document.getElementById('student-main-content')?.classList.remove('hidden');
+                    if (currentStudentView === 'notebook') {
+                        switchStudentView('lobby');
+                    }
+                }
             });
         }
 
@@ -1515,6 +1524,7 @@
                 loginScreen.classList.add('hidden');
                 mainContent.classList.remove('hidden');
             } else {
+                window.WrongNotebookLogic?.close();
                 mainContent.classList.add('hidden');
                 loginScreen.classList.remove('hidden');
             }
@@ -1734,6 +1744,17 @@
         }
 
         function switchStudentView(view) {
+            if (view === 'notebook') {
+                currentStudentView = 'notebook';
+                if (!isGuestSkipSession && !currentStudentSession?.isGuest && currentStudentSession?.user && currentStudentSessionId) {
+                    writeStudentHeartbeatOnce(true);
+                }
+                initWrongNotebookModule();
+                window.WrongNotebookLogic?.open();
+                return;
+            }
+
+            window.WrongNotebookLogic?.close();
             currentStudentView = view;
             if (!isGuestSkipSession && !currentStudentSession?.isGuest && currentStudentSession?.user && currentStudentSessionId) {
                 writeStudentHeartbeatOnce(true);
@@ -1797,7 +1818,6 @@
 
             if (view === 'videos') renderStudentVideosSection();
             if (view === 'history') renderStudentHistory();
-            if (view === 'notebook' && window.WrongNotebookLogic) window.WrongNotebookLogic.render();
         }
 
         function renderStudentExamsLobby() {
@@ -2325,6 +2345,7 @@
         let practiceArenaInstance = null;
 
         function openPracticeArena() {
+            window.WrongNotebookLogic?.close();
             const mainEl = document.getElementById('student-main-content');
             const overlayEl = document.getElementById('practice-arena-overlay');
             if (!overlayEl || !window.PracticeArenaModule) return;

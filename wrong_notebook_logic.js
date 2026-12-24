@@ -4,7 +4,42 @@
     let ctx = null;
     let notebookMap = {};
     let attachedPath = '';
+    let globalClickBound = false;
+    let uiLoadPromise = null;
     const practiceStateMap = {};
+
+    function ensureUIScriptLoaded() {
+        if (global.WrongNotebookUI) return Promise.resolve();
+        if (uiLoadPromise) return uiLoadPromise;
+
+        uiLoadPromise = new Promise((resolve) => {
+            const existing = document.querySelector('script[src*="wrong_notebook_ui.js"]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve(), { once: true });
+                existing.addEventListener('error', () => resolve(), { once: true });
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'wrong_notebook_ui.js';
+            script.async = false;
+            script.onload = () => resolve();
+            script.onerror = () => resolve();
+            document.head.appendChild(script);
+        });
+        return uiLoadPromise;
+    }
+
+    function bindHostTriggers() {
+        if (globalClickBound) return;
+        globalClickBound = true;
+
+        document.addEventListener('click', (e) => {
+            const trigger = e.target.closest('[data-open-wrong-notebook], #btn-view-notebook, #mob-nav-notebook');
+            if (!trigger) return;
+            e.preventDefault();
+            open();
+        });
+    }
 
     function getStudentKey() {
         if (!ctx || (typeof ctx.isGuest === 'function' && ctx.isGuest())) return '';
@@ -13,35 +48,29 @@
         return ctx.encodeStudentKey(session.adminPrivateId, session.user);
     }
 
-    function getOverlay() {
-        return document.getElementById('wn-studio-overlay');
+    function init(options) {
+        if (options) ctx = options;
+        bindHostTriggers();
+        ensureUIScriptLoaded().then(() => {
+            global.WrongNotebookUI?.ensureOverlayElement();
+            attachListener();
+            render();
+        });
     }
 
-    function init(options) {
-        ctx = options;
-        const overlay = getOverlay();
-        if (overlay && global.WrongNotebookUI) {
-            global.WrongNotebookUI.ensureNotebookStyles();
-            if (!overlay.dataset.wnMounted) {
-                overlay.innerHTML = global.WrongNotebookUI.renderNotebookShellHtml();
-                overlay.dataset.wnMounted = '1';
-            }
-        }
+    async function open() {
+        bindHostTriggers();
+        await ensureUIScriptLoaded();
+        const overlay = global.WrongNotebookUI?.ensureOverlayElement();
+        if (!overlay) return;
+        ctx?.onBeforeOpen?.();
+        overlay.classList.remove('hidden');
         attachListener();
         render();
     }
 
-    function open() {
-        init(ctx || {});
-        const overlay = getOverlay();
-        if (!overlay) return;
-        ctx?.onBeforeOpen?.();
-        overlay.classList.remove('hidden');
-        render();
-    }
-
     function close() {
-        const overlay = getOverlay();
+        const overlay = document.getElementById(global.WrongNotebookUI?.OVERLAY_ID || 'wn-studio-overlay');
         if (overlay) overlay.classList.add('hidden');
         ctx?.onAfterClose?.();
     }
@@ -85,6 +114,7 @@
     }
 
     async function syncFromSubmission(exam, details) {
+        await ensureUIScriptLoaded();
         attachListener();
         const stuKey = getStudentKey();
         if (!stuKey || !ctx?.rtdb || !exam?.id || !Array.isArray(details)) return;
@@ -170,7 +200,9 @@
     }
 
     function render() {
-        attachListener();
+        if (!global.WrongNotebookUI) return;
+        global.WrongNotebookUI.ensureOverlayElement();
+
         const isGuest = typeof ctx?.isGuest === 'function' ? ctx.isGuest() : false;
         document.getElementById('wn-guest-notice')?.classList.toggle('hidden', !isGuest);
         document.getElementById('wn-controls')?.classList.toggle('hidden', isGuest);
@@ -184,12 +216,10 @@
         updateBadges(stats.pending);
 
         const statsEl = document.getElementById('wn-stats-bar');
-        if (statsEl && global.WrongNotebookUI) {
-            statsEl.innerHTML = global.WrongNotebookUI.renderStatsBarHtml(stats);
-        }
+        if (statsEl) statsEl.innerHTML = global.WrongNotebookUI.renderStatsBarHtml(stats);
 
         const gridEl = document.getElementById('wn-cards-grid');
-        if (gridEl && global.WrongNotebookUI) {
+        if (gridEl) {
             const items = isGuest ? [] : getFilteredItems();
             gridEl.innerHTML = global.WrongNotebookUI.renderCardsHtml(items, practiceStateMap);
         }

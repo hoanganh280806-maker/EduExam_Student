@@ -1,6 +1,8 @@
 (function (global) {
     'use strict';
 
+    const OVERLAY_ID = 'wn-studio-overlay';
+
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -16,15 +18,19 @@
         const style = document.createElement('style');
         style.id = 'wn-editorial-styles';
         style.textContent = `
-            #wn-studio-overlay {
+            #${OVERLAY_ID} {
+                position: fixed;
+                inset: 0;
+                z-index: 55;
+                overflow-y: auto;
                 background:
-                    radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
-                    radial-gradient(circle at 88% 18%, rgba(244, 63, 94, 0.12), transparent 40%),
+                    radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.16), transparent 36%),
+                    radial-gradient(circle at 88% 18%, rgba(244, 63, 94, 0.14), transparent 40%),
                     linear-gradient(180deg, #0b1020 0%, #111827 42%, #0f172a 100%);
                 color: #f8fafc;
             }
             .wn-glass-bar {
-                background: rgba(15, 23, 42, 0.78);
+                background: rgba(15, 23, 42, 0.82);
                 backdrop-filter: blur(14px);
                 border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             }
@@ -40,9 +46,7 @@
             .wn-paper-card::before {
                 content: "";
                 position: absolute;
-                top: 0;
-                left: 0;
-                right: 0;
+                top: 0; left: 0; right: 0;
                 height: 6px;
                 background: linear-gradient(90deg, #f43f5e, #f59e0b, #fb7185);
             }
@@ -60,6 +64,22 @@
         document.head.appendChild(style);
     }
 
+    function ensureOverlayElement() {
+        ensureNotebookStyles();
+        let overlay = document.getElementById(OVERLAY_ID);
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = OVERLAY_ID;
+            overlay.className = 'hidden safe-top safe-bottom';
+            document.body.appendChild(overlay);
+        }
+        if (!overlay.dataset.wnMounted) {
+            overlay.innerHTML = renderNotebookShellHtml();
+            overlay.dataset.wnMounted = '1';
+        }
+        return overlay;
+    }
+
     function renderNotebookShellHtml() {
         return `
         <div class="min-h-screen flex flex-col">
@@ -72,7 +92,7 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">Error Studio</span>
-                                <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold text-slate-200">Không gian ôn tập riêng</span>
+                                <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold text-slate-200">Module độc lập</span>
                             </div>
                             <h1 class="text-base sm:text-lg font-bold text-white truncate">Sổ Tay Câu Sai Cá Nhân</h1>
                         </div>
@@ -235,7 +255,9 @@
     }
 
     global.WrongNotebookUI = {
+        OVERLAY_ID,
         ensureNotebookStyles,
+        ensureOverlayElement,
         renderNotebookShellHtml,
         renderStatsBarHtml,
         renderCardsHtml
