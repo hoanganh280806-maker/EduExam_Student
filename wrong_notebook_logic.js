@@ -7,21 +7,43 @@
     const practiceStateMap = {};
 
     function getStudentKey() {
-        if (!ctx || typeof ctx.isGuest === 'function' && ctx.isGuest()) return '';
+        if (!ctx || (typeof ctx.isGuest === 'function' && ctx.isGuest())) return '';
         const session = typeof ctx.getSession === 'function' ? ctx.getSession() : null;
         if (!session?.adminPrivateId || !session?.user || session.isGuest) return '';
         return ctx.encodeStudentKey(session.adminPrivateId, session.user);
     }
 
+    function getOverlay() {
+        return document.getElementById('wn-studio-overlay');
+    }
+
     function init(options) {
         ctx = options;
-        const container = document.getElementById('view-notebook');
-        if (container && global.WrongNotebookUI && !container.dataset.wnMounted) {
-            container.innerHTML = global.WrongNotebookUI.renderNotebookSectionHtml();
-            container.dataset.wnMounted = '1';
+        const overlay = getOverlay();
+        if (overlay && global.WrongNotebookUI) {
+            global.WrongNotebookUI.ensureNotebookStyles();
+            if (!overlay.dataset.wnMounted) {
+                overlay.innerHTML = global.WrongNotebookUI.renderNotebookShellHtml();
+                overlay.dataset.wnMounted = '1';
+            }
         }
         attachListener();
         render();
+    }
+
+    function open() {
+        init(ctx || {});
+        const overlay = getOverlay();
+        if (!overlay) return;
+        ctx?.onBeforeOpen?.();
+        overlay.classList.remove('hidden');
+        render();
+    }
+
+    function close() {
+        const overlay = getOverlay();
+        if (overlay) overlay.classList.add('hidden');
+        ctx?.onAfterClose?.();
     }
 
     function attachListener() {
@@ -236,8 +258,8 @@
 
         if (title) title.textContent = `${item.examTitle || 'Đề thi'} — Câu ${item.questionNumber}`;
         body.innerHTML = page?.dataUrl
-            ? `<img src="${page.dataUrl}" class="max-w-full h-auto rounded-lg shadow bg-white">`
-            : `<p class="text-xs text-slate-500">Không tìm thấy ảnh trang đề (đề có thể đã được dọn dẹp).</p>`;
+            ? `<img src="${page.dataUrl}" class="max-w-full h-auto rounded-xl shadow bg-white">`
+            : `<p class="text-xs text-slate-400">Không tìm thấy ảnh trang đề (đề có thể đã được dọn dẹp).</p>`;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
     }
@@ -255,13 +277,14 @@
             ctx?.onNotify?.('Bạn không còn câu sai nào cần ôn lại!');
             return;
         }
-        const first = pending[0];
-        openExamPage(first.id);
+        openExamPage(pending[0].id);
         ctx?.onNotify?.(`Đang có ${pending.length} câu sai cần ôn. Hãy tự kiểm tra từng thẻ bên dưới.`);
     }
 
     global.WrongNotebookLogic = {
         init,
+        open,
+        close,
         refresh,
         render,
         syncFromSubmission,
