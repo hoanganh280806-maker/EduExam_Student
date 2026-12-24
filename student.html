@@ -91,8 +91,10 @@
 </head>
 
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
-    <!-- Nạp module Thực chiến phòng thi riêng -->
+    <!-- Nạp module Thực chiến phòng thi & Sổ tay câu sai (tách file riêng) -->
     <script src="practice_arena.js"></script>
+    <script src="wrong_notebook_ui.js"></script>
+    <script src="wrong_notebook_logic.js"></script>
 
     <!-- Giao diện overlay riêng của Thực chiến phòng thi -->
     <div id="practice-arena-overlay" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950 safe-top safe-bottom"></div>
@@ -206,6 +208,11 @@
                         class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap">
                         <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
                         <span>Lịch sử & Nhận xét (<span id="badge-stu-history">0</span>)</span>
+                    </button>
+                    <button onclick="switchStudentView('notebook')" id="btn-view-notebook"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="book-x" class="w-4 h-4 shrink-0"></i>
+                        <span>Sổ tay câu sai (<span id="badge-stu-notebook">0</span>)</span>
                     </button>
                     <button onclick="handleStudentLogout()" id="btn-student-logout"
                         title="Đăng xuất tài khoản học sinh"
@@ -659,12 +666,15 @@
                 </div>
             </section>
 
+            <!-- VIEW 4: SỔ TAY CÂU SAI (Nội dung do wrong_notebook_ui.js mount) -->
+            <section id="view-notebook" class="hidden fade-in space-y-6"></section>
+
         </main>
 
         <!-- Thanh điều hướng đáy cố định trên điện thoại -->
         <nav id="mobile-bottom-nav"
             class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom">
-            <div class="grid grid-cols-3 gap-1 px-2 pt-1.5">
+            <div class="grid grid-cols-4 gap-1 px-1.5 pt-1.5">
                 <button type="button" onclick="switchStudentView('lobby')" id="mob-nav-lobby"
                     class="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50">
                     <i data-lucide="layout-grid" class="w-4 h-4"></i>
@@ -679,6 +689,11 @@
                     class="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-600">
                     <i data-lucide="history" class="w-4 h-4"></i>
                     <span>Lịch sử (<span id="badge-mob-history">0</span>)</span>
+                </button>
+                <button type="button" onclick="switchStudentView('notebook')" id="mob-nav-notebook"
+                    class="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-600">
+                    <i data-lucide="book-x" class="w-4 h-4"></i>
+                    <span>Sổ tay (<span id="badge-mob-notebook">0</span>)</span>
                 </button>
             </div>
         </nav>
@@ -733,6 +748,19 @@
         let examStartedAtTs = 0;
         let isSubmittingExam = false;
         let selectedStudentSubmissionId = null;
+
+        // Hook kết nối 2 file module Sổ tay câu sai (UI + Logic)
+        function initWrongNotebookModule() {
+            if (!window.WrongNotebookLogic) return;
+            window.WrongNotebookLogic.init({
+                rtdb,
+                getSession: () => currentStudentSession,
+                isGuest: () => Boolean(isGuestSkipSession || currentStudentSession?.isGuest),
+                encodeStudentKey: encodeStudentSessionKey,
+                getExams: () => cachedStudentExams,
+                onNotify: (msg) => showToast(msg, 'info')
+            });
+        }
 
         // =========================================================================
         // CẤU TRÚC PHÂN LOẠI MỚI (ĐỒNG BỘ VỚI ADMIN & ADMINSERVER)
@@ -1064,6 +1092,7 @@
                 isGuest: true
             });
             applyStudentAuthState(true);
+            initWrongNotebookModule();
             switchStudentView('lobby');
             refreshStudentCollections();
             showToast('Đã vào trang chủ chế độ không đăng nhập.', 'info');
@@ -1586,6 +1615,7 @@
             applyStudentSessionUI(sessionData);
             applyStudentAuthState(true);
             startStudentHeartbeat();
+            initWrongNotebookModule();
             refreshStudentCollections();
             renderStudentVideosSection();
             showToast(`Chào mừng ${sessionData.fullName}!`, 'success');
@@ -1601,8 +1631,10 @@
             localStorage.removeItem(STUDENT_AUTH_SESSION_KEY);
             clearTransientGuestMemory();
             currentStudentSession = null;
+            selectedStudentSubmissionId = null;
             document.getElementById('student-password-input').value = '';
             applyStudentAuthState(false);
+            initWrongNotebookModule();
         }
 
         async function checkStudentAuthOnLoad() {
@@ -1669,6 +1701,7 @@
             renderStudentExamsLobby();
             renderStudentVideosSection();
             renderStudentHistory();
+            if (window.WrongNotebookLogic) window.WrongNotebookLogic.render();
         }
 
         function switchMobileExamRoomTab(tab) {
@@ -1706,7 +1739,7 @@
                 writeStudentHeartbeatOnce(true);
             }
 
-            ['lobby', 'videos', 'exam-room', 'history'].forEach(v => {
+            ['lobby', 'videos', 'exam-room', 'history', 'notebook'].forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) el.classList.toggle('hidden', v !== view);
             });
@@ -1714,6 +1747,7 @@
             const btnLobby = document.getElementById('btn-view-lobby');
             const btnVideos = document.getElementById('btn-view-videos');
             const btnHistory = document.getElementById('btn-view-history');
+            const btnNotebook = document.getElementById('btn-view-notebook');
 
             if (btnLobby) {
                 btnLobby.className = view === 'lobby'
@@ -1730,10 +1764,16 @@
                     ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
                     : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
             }
+            if (btnNotebook) {
+                btnNotebook.className = view === 'notebook'
+                    ? 'px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-xs transition flex items-center gap-1.5 whitespace-nowrap'
+                    : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 whitespace-nowrap';
+            }
 
             const mobLobby = document.getElementById('mob-nav-lobby');
             const mobVideos = document.getElementById('mob-nav-videos');
             const mobHistory = document.getElementById('mob-nav-history');
+            const mobNotebook = document.getElementById('mob-nav-notebook');
             if (mobLobby) {
                 mobLobby.className = view === 'lobby'
                     ? 'py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50'
@@ -1749,9 +1789,15 @@
                     ? 'py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50'
                     : 'py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-600';
             }
+            if (mobNotebook) {
+                mobNotebook.className = view === 'notebook'
+                    ? 'py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-rose-700 bg-rose-50'
+                    : 'py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-600';
+            }
 
             if (view === 'videos') renderStudentVideosSection();
             if (view === 'history') renderStudentHistory();
+            if (view === 'notebook' && window.WrongNotebookLogic) window.WrongNotebookLogic.render();
         }
 
         function renderStudentExamsLobby() {
@@ -2023,7 +2069,8 @@
             isSubmittingExam = true;
             if (timerInterval) clearInterval(timerInterval);
 
-            const units = getGradableUnitsForExam(activeExam);
+            const examSnapshot = activeExam;
+            const units = getGradableUnitsForExam(examSnapshot);
             const totalUnits = Math.max(1, units.length);
             const pointPerUnit = 10 / totalUnits;
 
@@ -2080,8 +2127,8 @@
             const subId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
             const subObj = {
                 id: subId,
-                examId: activeExam.id,
-                examTitle: activeExam.title,
+                examId: examSnapshot.id,
+                examTitle: examSnapshot.title,
                 adminPrivateId: String(currentStudentSession.adminPrivateId || '').toUpperCase(),
                 studentUser: currentStudentSession.user,
                 studentName: currentStudentSession.fullName || currentStudentSession.user,
@@ -2100,6 +2147,9 @@
 
             try {
                 await rtdb.ref(`submissions/${subId}`).set(subObj);
+                if (window.WrongNotebookLogic) {
+                    await window.WrongNotebookLogic.syncFromSubmission(examSnapshot, details);
+                }
                 selectedStudentSubmissionId = subId;
                 activeExam = null;
                 activeAnswers = {};
@@ -2262,6 +2312,7 @@
             handleStudentVideoFilterChange();
             attachStudentRealtimeListeners();
             const loggedIn = await checkStudentAuthOnLoad();
+            initWrongNotebookModule();
             if (loggedIn) {
                 refreshStudentCollections();
             }
