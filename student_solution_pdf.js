@@ -44,7 +44,7 @@
                         </div>
                     </div>
 
-                    <div id="stu-sol-body" class="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center min-h-[320px]"></div>
+                    <div id="stu-sol-body" class="flex-1 overflow-y-auto overflow-x-hidden bg-slate-100 p-4 block min-h-[320px]"></div>
                 </div>
             `;
             document.body.appendChild(el);
@@ -70,7 +70,7 @@
 
             document.getElementById('stu-sol-title').textContent = this.currentExamTitle;
             document.getElementById('stu-sol-meta').textContent = 'Đang tải lời giải PDF...';
-            document.getElementById('stu-sol-body').innerHTML = `<p class="text-xs text-slate-500">Đang đồng bộ từ Firebase...</p>`;
+            document.getElementById('stu-sol-body').innerHTML = `<p class="text-xs text-slate-500 text-center py-12">Đang đồng bộ từ Firebase...</p>`;
 
             let doc = this.cache[examId] || null;
             if (!doc && this.rtdb) {
@@ -128,26 +128,24 @@
                 if (dlBtn) dlBtn.disabled = true;
                 if (metaEl) metaEl.textContent = 'Chưa có lời giải chi tiết cho đề này.';
                 if (indEl) indEl.textContent = '0 / 0';
-                if (bodyEl) bodyEl.innerHTML = `<p class="text-xs text-slate-500">Admin chưa tải file PDF lời giải cho đề thi này.</p>`;
+                if (bodyEl) bodyEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-12">Admin chưa tải file PDF lời giải cho đề thi này.</p>`;
                 return;
             }
 
             if (dlBtn) dlBtn.disabled = !this.docData.dataUrl;
             const kb = ((this.docData.sizeBytes || 0) / 1024).toFixed(1);
-            if (metaEl) {
-                metaEl.innerHTML = `<span><strong>${this._esc(this.docData.fileName || 'loi-giai.pdf')}</strong> • ${kb} KB • ${this.docData.pageCount || 0} trang</span><span>${this._esc(this.docData.updatedAt || '')}</span>`;
-            }
-
             const rawPages = this.docData.pages || this.docData.previews || [];
             const pages = rawPages.map(p => (typeof p === 'string' ? p : p?.dataUrl)).filter(Boolean);
+            const totalPages = this.docData.pageCount || pages.length;
+
+            if (metaEl) {
+                metaEl.innerHTML = `<span><strong>${this._esc(this.docData.fileName || 'loi-giai.pdf')}</strong> • ${kb} KB • ${totalPages} trang</span><span>${this._esc(this.docData.updatedAt || '')}</span>`;
+            }
+
             if (!pages.length) {
                 if (indEl) indEl.textContent = '0 / 0';
                 if (bodyEl) {
-                    bodyEl.innerHTML = `
-                       <div class="mx-auto w-full max-w-[680px] bg-white shadow-md rounded-lg border border-slate-200 overflow-hidden" style="aspect-ratio: 210 / 297;">
-                          <img src="${pages[this.pageIdx]}" alt="Trang ${this.pageIdx + 1}" class="w-full h-full object-contain bg-white block">
-                       </div>
-                    `;
+                    bodyEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-12">Không có ảnh xem trước. Bạn có thể bấm <strong>Tải PDF</strong>.</p>`;
                 }
                 return;
             }
@@ -155,7 +153,12 @@
             if (this.pageIdx >= pages.length) this.pageIdx = pages.length - 1;
             if (indEl) indEl.textContent = `${this.pageIdx + 1} / ${pages.length}`;
             if (bodyEl) {
-                bodyEl.innerHTML = `<img src="${pages[this.pageIdx]}" class="max-w-full h-auto rounded-xl shadow bg-white">`;
+                bodyEl.innerHTML = `
+                    <div class="mx-auto w-full max-w-[680px] bg-white shadow-md rounded-lg border border-slate-200 overflow-hidden" style="aspect-ratio: 210 / 297;">
+                        <img src="${pages[this.pageIdx]}" alt="Trang ${this.pageIdx + 1}" class="w-full h-full object-contain bg-white block">
+                    </div>
+                `;
+                bodyEl.scrollTop = 0;
             }
         }
 
