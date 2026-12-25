@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#059669">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -37,7 +38,8 @@
     </script>
 
     <style>
-        html, body {
+        html,
+        body {
             overscroll-behavior-y: none;
             -webkit-tap-highlight-color: transparent;
         }
@@ -84,7 +86,10 @@
             padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
         }
 
-        button, [role="button"], input, select {
+        button,
+        [role="button"],
+        input,
+        select {
             touch-action: manipulation;
         }
     </style>
@@ -95,17 +100,18 @@
     <script src="practice_arena.js"></script>
     <script src="wrong_notebook_ui.js"></script>
     <script src="wrong_notebook_logic.js"></script>
+    <script src="student_solution_pdf.js"></script>
 
     <!-- Giao diện overlay riêng của Thực chiến phòng thi -->
-    <div id="practice-arena-overlay" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950 safe-top safe-bottom"></div>
+    <div id="practice-arena-overlay"
+        class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950 safe-top safe-bottom"></div>
 
     <!-- Màn hình Đăng nhập Học sinh (Giữ nguyên logic cũ + thêm nút Bỏ qua đăng nhập vào trang chủ hệ thống) -->
     <div id="student-login-screen"
         class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto safe-top safe-bottom">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 sm:p-7 fade-in my-auto">
             <div class="flex items-center gap-3 mb-5">
-                <div
-                    class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
                     <i data-lucide="graduation-cap" class="w-6 h-6"></i>
                 </div>
                 <div>
@@ -118,14 +124,12 @@
                 <div>
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">ID Private của
                         Admin</label>
-                    <input type="text" id="student-admin-pid-input" required
-                        placeholder="VD: ADM-XXXXXX (do Admin cấp)"
+                    <input type="text" id="student-admin-pid-input" required placeholder="VD: ADM-XXXXXX (do Admin cấp)"
                         class="w-full bg-indigo-50/60 focus:bg-white border border-indigo-300 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase text-indigo-950 focus:outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tài khoản học sinh</label>
-                    <input type="text" id="student-username-input" required
-                        placeholder="Nhập tài khoản do Admin cấp..."
+                    <input type="text" id="student-username-input" required placeholder="Nhập tài khoản do Admin cấp..."
                         class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none">
                 </div>
                 <div>
@@ -214,8 +218,7 @@
                         <i data-lucide="book-x" class="w-4 h-4 shrink-0"></i>
                         <span>Sổ tay câu sai (<span id="badge-stu-notebook">0</span>)</span>
                     </button>
-                    <button onclick="handleStudentLogout()" id="btn-student-logout"
-                        title="Đăng xuất tài khoản học sinh"
+                    <button onclick="handleStudentLogout()" id="btn-student-logout" title="Đăng xuất tài khoản học sinh"
                         class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center gap-1 whitespace-nowrap">
                         <i data-lucide="log-out" class="w-3.5 h-3.5 shrink-0"></i>
                         <span id="btn-student-logout-label" class="hidden sm:inline">Đăng xuất</span>
@@ -292,7 +295,8 @@
                     <div
                         class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                         <div>
-                            <h2 id="lobby-heading-title" class="text-lg sm:text-xl font-bold text-slate-900">Danh Sách Đề Thi
+                            <h2 id="lobby-heading-title" class="text-lg sm:text-xl font-bold text-slate-900">Danh Sách
+                                Đề Thi
                             </h2>
                             <p id="lobby-heading-subtitle" class="text-xs text-slate-500 mt-1">Đề thi được đồng bộ
                                 realtime theo ID Private của bạn. Trạng thái khóa & lịch mở đề áp dụng tự động.</p>
@@ -373,7 +377,8 @@
                         </div>
                     </div>
 
-                    <div id="student-exams-grid" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                    <div id="student-exams-grid"
+                        class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                     </div>
                 </div>
             </section>
@@ -525,8 +530,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                     <div id="room-paper-panel"
                         class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-5 space-y-3">
-                        <div
-                            class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                             <div class="flex items-center gap-1.5 sm:gap-2">
                                 <button onclick="changeExamPage(-1)"
                                     class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1">
@@ -566,7 +570,8 @@
                             </p>
                         </div>
 
-                        <div id="room-answer-sheet" class="space-y-2.5 max-h-[65vh] sm:max-h-[62vh] overflow-y-auto pr-1"></div>
+                        <div id="room-answer-sheet"
+                            class="space-y-2.5 max-h-[65vh] sm:max-h-[62vh] overflow-y-auto pr-1"></div>
                     </div>
                 </div>
             </section>
@@ -643,8 +648,7 @@
                             <div id="stu-overall-feedback-box"
                                 class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
                                 <div class="flex items-center justify-between">
-                                    <span
-                                        class="text-xs font-bold uppercase text-indigo-900 flex items-center gap-1.5">
+                                    <span class="text-xs font-bold uppercase text-indigo-900 flex items-center gap-1.5">
                                         <i data-lucide="message-square-quote" class="w-4 h-4 text-indigo-600"></i>
                                         <span>Nhận xét tổng quát từ Admin</span>
                                     </span>
@@ -655,11 +659,20 @@
                                     quát từ Admin.</p>
                             </div>
 
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <button type="button"
+                                    onclick="openExamSolutionPdf(selectedStudentSubmissionExamId, selectedStudentSubmissionExamTitle)"
+                                    class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                    <span>Xem / Tải PDF lời giải chi tiết</span>
+                                </button>
+                            </div>
+
                             <div class="space-y-2.5">
                                 <h4 class="font-bold text-sm text-slate-800">Chi tiết từng câu & Nhận xét của Admin
                                 </h4>
-                                <div id="stu-res-questions-list"
-                                    class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
+                                <div id="stu-res-questions-list" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1">
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -748,6 +761,8 @@
         let examStartedAtTs = 0;
         let isSubmittingExam = false;
         let selectedStudentSubmissionId = null;
+        let selectedStudentSubmissionExamId = null;
+        let selectedStudentSubmissionExamTitle = '';
 
         // Hook kết nối 2 file module Sổ tay câu sai (UI + Logic) — tự mở studio riêng biệt
         function initWrongNotebookModule() {
@@ -1858,6 +1873,7 @@
             };
 
             grid.innerHTML = list.map(ex => {
+                const hasSubmittedThisExam = cachedStudentSubmissions.some(s => s.examId === ex.id);
                 const st = getExamAccessState(ex, now);
                 const firstImg = Array.isArray(ex.pages) && ex.pages[0]?.dataUrl ? ex.pages[0].dataUrl : '';
                 const g = String(ex.level || ex.grade || '').trim();
@@ -1891,6 +1907,11 @@
                         </div>
                     </div>
                     <div class="px-4 pb-4">
+                        ${!(isGuestSkipSession || currentStudentSession?.isGuest)
+                        ? (hasSubmittedThisExam
+                            ? `<button type="button" onclick="openExamSolutionPdf('${escapeHtml(ex.id)}', '${escapeHtml(ex.title)}')" class="mt-2 w-full py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition">Lời giải PDF</button>`
+                            : `<button type="button" disabled class="mt-2 w-full py-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-xs font-semibold cursor-not-allowed">Nộp bài để mở Lời giải PDF</button>`)
+                        : ''}
                         ${st.canTake
                         ? `<button type="button" onclick="startExamSession('${escapeHtml(ex.id)}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Bắt đầu làm bài</button>`
                         : `<button type="button" disabled title="${escapeHtml(st.reason)}" class="w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed">${escapeHtml(st.label)}</button>`}
@@ -2239,6 +2260,9 @@
             if (!sub) return;
             selectedStudentSubmissionId = subId;
 
+            selectedStudentSubmissionExamId = sub.examId || '';
+            selectedStudentSubmissionExamTitle = sub.examTitle || '';
+
             if (!opts.keepListOnMobile && window.innerWidth < 1024) {
                 document.getElementById('history-list-panel')?.classList.add('hidden');
                 document.getElementById('history-detail-panel')?.classList.remove('hidden');
@@ -2379,6 +2403,16 @@
             }
 
             practiceArenaInstance.mount(overlayEl);
+        }
+        function openExamSolutionPdf(examId, examTitle = '') {
+            if (!window.__stuSolPdf && window.StudentSolutionPdfViewer) {
+                window.__stuSolPdf = new window.StudentSolutionPdfViewer({
+                    rtdb,
+                    isGuest: () => Boolean(isGuestSkipSession || currentStudentSession?.isGuest),
+                    onNotify: (msg, type) => showToast(msg, type || 'info')
+                });
+            }
+            window.__stuSolPdf?.open(examId, examTitle);
         }
     </script>
 </body>
