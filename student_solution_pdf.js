@@ -77,13 +77,13 @@
                 try {
                     const snap = await this.rtdb.ref(`examSolutions/${examId}`).once('value');
                     doc = snap.val();
-                } catch (_) {}
+                } catch (_) { }
             }
             if (!doc) {
                 try {
                     const raw = localStorage.getItem(LOCAL_PREFIX + examId);
                     if (raw) doc = JSON.parse(raw);
-                } catch (_) {}
+                } catch (_) { }
             }
 
             this.docData = doc || null;
@@ -98,7 +98,7 @@
         }
 
         changePage(delta) {
-            const pages = this.docData?.previews || [];
+            const pages = this.docData?.pages || this.docData?.previews || [];
             if (!pages.length) return;
             const next = this.pageIdx + delta;
             if (next >= 0 && next < pages.length) {
@@ -138,10 +138,17 @@
                 metaEl.innerHTML = `<span><strong>${this._esc(this.docData.fileName || 'loi-giai.pdf')}</strong> • ${kb} KB • ${this.docData.pageCount || 0} trang</span><span>${this._esc(this.docData.updatedAt || '')}</span>`;
             }
 
-            const pages = this.docData.previews || [];
+            const rawPages = this.docData.pages || this.docData.previews || [];
+            const pages = rawPages.map(p => (typeof p === 'string' ? p : p?.dataUrl)).filter(Boolean);
             if (!pages.length) {
                 if (indEl) indEl.textContent = '0 / 0';
-                if (bodyEl) bodyEl.innerHTML = `<p class="text-xs text-slate-500">Không có ảnh xem trước. Bạn có thể bấm <strong>Tải PDF</strong>.</p>`;
+                if (bodyEl) {
+                    bodyEl.innerHTML = `
+                       <div class="mx-auto w-full max-w-[680px] bg-white shadow-md rounded-lg border border-slate-200 overflow-hidden" style="aspect-ratio: 210 / 297;">
+                          <img src="${pages[this.pageIdx]}" alt="Trang ${this.pageIdx + 1}" class="w-full h-full object-contain bg-white block">
+                       </div>
+                    `;
+                }
                 return;
             }
 
